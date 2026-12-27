@@ -1,0 +1,108 @@
+@import "tailwindcss";
+@import "@fontsource/be-vietnam-pro/400.css";
+@import "@fontsource/be-vietnam-pro/600.css";
+@import "@fontsource/andika/400.css";
+@import "@fontsource/andika/700.css";
+
+/* The strip is ECG paper by day and a bedside monitor at night. Everything else stays plain, so
+   the strip and the caliper on it are what the eye goes to. */
+:root {
+  color-scheme: light dark;
+  --ground: light-dark(#ffffff, #0e1730);
+  --wash: light-dark(#eef2f9, #18233f);
+  --raised: light-dark(#ffffff, #1c294a);
+  --ink: light-dark(#16233f, #f1f4fc);
+  --ink-soft: light-dark(#52607d, #a9b5d1);
+  --rule: light-dark(#d8dfec, #2c3a5e);
+  --paper: light-dark(#fff4f5, #0a1024);
+  --paper-minor: light-dark(#fce3e6, #121b38);
+  --paper-major: light-dark(#f5c3ca, #1f2c55);
+  --partner: light-dark(#2f62d9, #8fb0ff);
+  --caliper: light-dark(#c4164e, #ff7598);
+  --done: light-dark(#17774d, #6fd6a6);
+  --solid: light-dark(#16233f, #f1f4fc);
+  --on-solid: light-dark(#ffffff, #0e1730);
+}
+
+@theme inline {
+  --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
+  /* English to be read out loud. Andika is drawn for people learning to read, and has every
+     IPA letter. */
+  --font-spoken: "Andika", "Be Vietnam Pro", system-ui, sans-serif;
+  --color-ground: var(--ground);
+  --color-wash: var(--wash);
+  --color-raised: var(--raised);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-rule: var(--rule);
+  --color-paper: var(--paper);
+  --color-partner: var(--partner);
+  --color-caliper: var(--caliper);
+  --color-done: var(--done);
+  --color-solid: var(--solid);
+  --color-on-solid: var(--on-solid);
+}
+
+@layer base {
+  html {
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    overscroll-behavior-y: none;
+  }
+
+  /* iOS zooms the page when a field with smaller text is focused. */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--partner);
+    outline-offset: 2px;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+}
+
+/* One large square is a second, one small square a fifth of a second. */
+@utility strip-paper {
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(to right, var(--paper-major) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--paper-major) 1px, transparent 1px),
+    linear-gradient(to right, var(--paper-minor) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--paper-minor) 1px, transparent 1px);
+  background-size:
+    var(--second) var(--second),
+    var(--second) var(--second),
+    calc(var(--second) / 5) calc(var(--second) / 5),
+    calc(var(--second) / 5) calc(var(--second) / 5);
+}
+
+@utility safe-top {
+  padding-top: max(env(safe-area-inset-top), 12px);
+}
+
+@utility safe-bottom {
+  padding-bottom: max(env(safe-area-inset-bottom), 12px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

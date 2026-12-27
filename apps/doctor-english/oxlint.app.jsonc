@@ -1,0 +1,54 @@
+{
+  // Not named .oxlintrc.json: the extension's lint would pick that up in place of its own ignore
+  // list, and then check this app without the app's packages installed.
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["import", "react", "typescript", "vitest"],
+  "env": {
+    "browser": true,
+    "builtin": true,
+    "es2026": true,
+  },
+  "categories": {
+    "correctness": "error",
+    "perf": "error",
+    "suspicious": "error",
+  },
+  "ignorePatterns": ["dist/**"],
+  "rules": {
+    "eslint/no-await-in-loop": "off",
+    "eslint/no-shadow": "error",
+    "eslint/no-underscore-dangle": "off",
+    "import/no-unassigned-import": "off",
+    "react/button-has-type": "error",
+    "react/exhaustive-deps": "error",
+    "react/react-in-jsx-scope": "off",
+    "react/rules-of-hooks": "error",
+    "typescript/no-floating-promises": "error",
+    "typescript/no-unsafe-type-assertion": "off",
+    "vitest/consistent-test-it": [
+      "error",
+      {
+        "fn": "it",
+      },
+    ],
+    "eslint/no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "zod",
+            "message": "Import z from src/lib/zod.ts, which keeps Zod within the content security policy.",
+          },
+        ],
+      },
+    ],
+  },
+  "overrides": [
+    {
+      "files": ["src/lib/zod.ts"],
+      "rules": {
+        "eslint/no-restricted-imports": "off",
+      },
+    },
+  ],
+}

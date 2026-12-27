@@ -1,0 +1,8 @@
+# Makes the app its own pnpm workspace: its lockfile stays apart from the extension's, so
+# syncing the fork with upstream does not conflict on pnpm-lock.yaml.
+packages:
+  - "."
+
+allowBuilds:
+  esbuild: true
+  protobufjs: false

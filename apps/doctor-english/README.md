@@ -1,0 +1,51 @@
+# Doctor English
+
+App luyện nói tiếng Anh y khoa cho bác sĩ, chạy trên iPhone như một app cài ở màn hình chính. Bạn đọc bài, đóng vai với AI bằng giọng nói, rồi xem nhận xét.
+
+App không có server. API key, bài học và các cuộc nói chuyện nằm trong máy của bạn; app chỉ gửi lời nói và nội dung bài tới Google Gemini.
+
+## Dùng trên iPhone
+
+1. Mở trang của app bằng Safari, bấm Chia sẻ, chọn Thêm vào MH chính.
+2. Mở Doctor English **từ màn hình chính**. iPhone lưu dữ liệu của app này riêng với Safari, nên nhập key và bài học ở đây.
+3. Vào Cài đặt, nhập Gemini API key. Tạo key ở [Google AI Studio](https://aistudio.google.com/apikey) và đặt giới hạn chi tiêu cho nó.
+4. Vào Bài học, nhập gói bài học (`.json`) hoặc dán nội dung một bài.
+5. Vào Cài đặt, bấm Kiểm tra micro.
+
+Đừng nói tên hay thông tin của bệnh nhân thật. Với gói Gemini miễn phí, Google có thể dùng nội dung để cải thiện sản phẩm.
+
+## Cách app giữ chính xác y khoa
+
+- Bài gốc là nguồn duy nhất. Mỗi ý y khoa đưa vào phần đóng vai phải kèm một câu chép nguyên văn từ bài. Code kiểm tra câu đó có thật trong bài và có đủ các con số; ý nào không khớp thì bị bỏ.
+- Số có đơn vị phải khớp cả đơn vị: "20 mg" không được chấp nhận chỉ vì bài có "20 tuần".
+- Sau khi nói, app chỉ ra những số mà bạn hoặc AI đã nói nhưng bài không có.
+- Các phép kiểm tra này chỉ so với bài học. Bài sai thì app không biết, và Gemini vẫn có thể nói sai những điều không phải con số.
+
+## Giới hạn
+
+- Nhận xét dựa trên lời thoại đã chuyển thành chữ, nên chưa đánh giá phát âm.
+- Thời gian chờ trước khi trả lời được đo trên máy, từ lúc AI nói xong tới lúc bạn bắt đầu nói. Tiếng ồn lớn có thể bị tính là lời nói.
+
+## Phát triển
+
+Cần Node 22 trở lên và pnpm. App có lockfile riêng, tách khỏi tiện ích Read Frog ở thư mục gốc.
+
+```bash
+cd apps/doctor-english
+pnpm install
+pnpm dev
+```
+
+Kiểm tra trước khi gửi thay đổi:
+
+```bash
+pnpm lint && pnpm test && pnpm build
+```
+
+Micro chỉ hoạt động trên `https` hoặc `localhost`. Workflow `.github/workflows/doctor-english.yml` đưa app lên GitHub Pages mỗi khi `main` thay đổi; bật một lần ở Settings, Pages, Source: GitHub Actions.
+
+Không đưa bài học thật vào repo này. Bài mẫu trong `src/lib/__tests__/fixtures` được viết riêng để kiểm thử.
+
+## Giấy phép
+
+GPL-3.0, như [Read Frog](https://github.com/mengxi-ream/read-frog). Nút bấm, bảng trượt và cách mở khóa âm thanh trên Safari phỏng theo mã nguồn của Read Frog; mỗi file có ghi chú. Phông chữ Andika và Be Vietnam Pro dùng giấy phép SIL Open Font License.

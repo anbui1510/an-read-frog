@@ -1,0 +1,83 @@
+import { beforeEach, describe, expect, it } from "vitest"
+import { createBackup, importText } from "../backup.ts"
+import { db, getApiKey, getSettings, saveApiKey, saveSettings } from "../db.ts"
+import { DIALOGUE_LESSON, INTERLEAVED_LESSON } from "./fixtures/sample-lessons.ts"
+
+beforeEach(async () => {
+  await Promise.all(db.tables.map((table) => table.clear()))
+})
+
+const PRACTICE = {
+  lessonId: "W20_D2",
+  level: "A2",
+  createdAt: 1,
+  droppedFacts: 0,
+  scenario: {
+    setting: "",
+    settingVi: "",
+    partnerRole: "",
+    partnerRoleVi: "",
+    learnerRole: "",
+    learnerRoleVi: "",
+    openingLine: "",
+    steps: [
+      { en: "a", vi: "a" },
+      { en: "b", vi: "b" },
+    ],
+  },
+  turns: Array.from({ length: 4 }, () => ({ speaker: "", isLearner: true, en: "", vi: "" })),
+  phrases: Array.from({ length: 3 }, () => ({ en: "", vi: "" })),
+  facts: [],
+} as const
+
+describe("importText", () => {
+  it("takes the text of one lesson and knows who the learner is", async () => {
+    await saveSettings({ learnerNames: "Dr. Other, Dr. Demo" })
+    expect(await importText(INTERLEAVED_LESSON)).toEqual({ lessons: 1, sessions: 0 })
+    expect((await db.lessons.get("W1_D2"))?.turns[0]?.isLearner).toBe(true)
+  })
+
+  it("throws away the spoken version when its lesson changes", async () => {
+    await importText(DIALOGUE_LESSON)
+    await db.practices.put(structuredClone(PRACTICE) as never)
+    await importText(DIALOGUE_LESSON)
+    expect(await db.practices.count()).toBe(1)
+    await importText(DIALOGUE_LESSON.replace("15 mg/kg", "10 mg/kg"))
+    expect(await db.practices.count()).toBe(0)
+  })
+
+  it("changes only the settings a lesson pack names", async () => {
+    await saveSettings({ level: "B1", voice: "Puck" })
+    const pack = { format: "doctor-english", version: 1, settings: { learnerNames: "Dr. Demo" } }
+    await importText(JSON.stringify(pack))
+    expect(await getSettings()).toMatchObject({
+      level: "B1",
+      voice: "Puck",
+      learnerNames: "Dr. Demo",
+    })
+  })
+
+  it("says what to do with text that is not a lesson", async () => {
+    await expect(importText("  ")).rejects.toThrow("Chưa có nội dung")
+    await expect(importText('{"format":"other"}')).rejects.toThrow("gói bài học")
+    await expect(importText("Chỉ có tiếng Việt ở đây thôi nhé")).rejects.toThrow("đoạn tiếng Anh")
+  })
+})
+
+it("restores a backup without doubling conversations, and never writes the key into it", async () => {
+  await saveApiKey("secret-key")
+  await saveSettings({ level: "B1" })
+  await importText(DIALOGUE_LESSON)
+  await db.practices.put(structuredClone(PRACTICE) as never)
+  await db.sessions.add({ startedAt: 5, durationMs: 1, transcript: [] } as never)
+
+  const json = JSON.stringify(await createBackup())
+  expect(json).not.toContain("secret-key")
+
+  expect(await importText(json)).toEqual({ lessons: 1, sessions: 0 })
+  await Promise.all(db.tables.map((table) => table.clear()))
+  expect(await importText(json)).toEqual({ lessons: 1, sessions: 1 })
+  expect((await getSettings()).level).toBe("B1")
+  expect(await db.practices.count()).toBe(1)
+  expect(await getApiKey()).toBe("")
+})

@@ -22,6 +22,7 @@
     "**/.nx/**",
     "**/.turbo/**",
     "repos/**",
+    "apps/**",
     "scripts/output/**",
     ".agents/**",
     ".claude/**",
