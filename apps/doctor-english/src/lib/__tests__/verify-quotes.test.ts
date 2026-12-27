@@ -75,6 +75,14 @@ describe("extractQuantities", () => {
       ],
     ],
     [
+      "a gradient of 20 to 30 mm Hg across a 5 mm valve",
+      [
+        [20, "mmhg"],
+        [30, "mmhg"],
+        [5, "mm"],
+      ],
+    ],
+    [
       "a 5-mm device for 3 months",
       [
         [5, "mm"],
