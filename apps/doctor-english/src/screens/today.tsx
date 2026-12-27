@@ -17,24 +17,27 @@ import { pickTodaysCards } from "../lib/practice/review.ts"
 
 const QUICK_MINUTES = 3
 
+/** Each kind of lesson keeps its own place. The first one with a lesson left leads the screen. */
+const TRACKS: { title: string; holds: (lesson: Lesson) => boolean }[] = [
+  { title: "Hội thoại giao tiếp", holds: (lesson) => lesson.isConversation === true },
+  { title: "Bài theo tuần", holds: (lesson) => !lesson.isConversation && !lesson.bookPages },
+  { title: "Hội thoại từ sách", holds: (lesson) => lesson.bookPages !== undefined },
+]
+
 export function TodayScreen() {
   const { open, chosenModels } = useApp()
   const data = useLiveQuery(async () => {
     const lessons = (await db.lessons.toArray()).toSorted((a, b) => compareLessonIds(a.id, b.id))
     const sessions = await db.sessions.orderBy("startedAt").reverse().toArray()
-    const next = findNextLesson(
-      lessons.filter((lesson) => !lesson.bookPages),
-      sessions,
-    )
-    const nextFromBook = findNextLesson(
-      lessons.filter((lesson) => lesson.bookPages),
-      sessions,
-    )
+    const [main, ...others] = TRACKS.flatMap(({ title, holds }) => {
+      const next = findNextLesson(lessons.filter(holds), sessions)
+      return next ? [{ title, ...next }] : []
+    })
     return {
       lessons,
       sessions,
-      main: next ?? nextFromBook,
-      fromBook: next && nextFromBook,
+      main,
+      others,
       hasPractised: sessions.length > 0 || (await db.attempts.count()) > 0,
       dueCount: pickTodaysCards(await db.cards.toArray(), Date.now()).length,
     }
@@ -43,14 +46,14 @@ export function TodayScreen() {
     void addNewCards()
   }, [])
   if (!data) return null
-  const { lessons, sessions, main, fromBook, hasPractised, dueCount } = data
+  const { lessons, sessions, main, others, hasPractised, dueCount } = data
   const lastMeasured = sessions.find((session) => session.stats.medianDelayMs !== null)
 
   return (
     <Page>
       <div className="pb-20">
         {main ? (
-          <NextLesson {...main} />
+          <NextLesson lesson={main.lesson} hasStarted={main.hasStarted} />
         ) : (
           <h1 className="pt-4 text-[1.75rem] leading-tight font-semibold">
             {lessons.length > 0 ? "Bạn đã nói hết các bài" : "Chuẩn bị ba thứ rồi bắt đầu nói"}
@@ -61,16 +64,17 @@ export function TodayScreen() {
           <SetupSteps hasKey={chosenModels !== null} hasLessons={lessons.length > 0} />
         )}
 
-        {(fromBook || hasPractised) && (
+        {(others.length > 0 || hasPractised) && (
           <ul className="border-rule mt-8 border-t">
-            {fromBook && (
+            {others.map(({ title, lesson }) => (
               <LinkRow
-                title="Hội thoại từ sách"
-                onClick={() => open({ name: "lesson", lessonId: fromBook.lesson.id })}
+                key={title}
+                title={title}
+                onClick={() => open({ name: "lesson", lessonId: lesson.id })}
               >
-                {fromBook.lesson.titleVi ?? fromBook.lesson.title}
+                {lesson.titleVi ?? lesson.title}
               </LinkRow>
-            )}
+            ))}
             {hasPractised && (
               <>
                 <LinkRow title="Ôn tập" onClick={() => open({ name: "review" })}>

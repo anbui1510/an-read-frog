@@ -15,7 +15,7 @@ import { MIC_SAMPLE_RATE } from "../lib/audio/pcm.ts"
 import { recordTurn } from "../lib/audio/turn-recorder.ts"
 import { db } from "../lib/db.ts"
 import { transcribeClips } from "../lib/gemini/transcribe.ts"
-import { lessonContent } from "../lib/lesson/content.ts"
+import { medicalSource } from "../lib/lesson/content.ts"
 import { countWords } from "../lib/lesson/text.ts"
 import { compareWords } from "../lib/practice/compare-words.ts"
 import { pickShadowLines } from "../lib/practice/shadow-lines.ts"
@@ -45,7 +45,7 @@ export function ShadowScreen({ lessonId }: { lessonId: string }) {
   if (!data) return null
   const { lesson, practice } = data
   if (!lesson || !practice) return <MissingLesson />
-  return <ShadowDrill lesson={lesson} allLines={pickShadowLines(practice, lessonContent(lesson))} />
+  return <ShadowDrill lesson={lesson} allLines={pickShadowLines(practice, medicalSource(lesson))} />
 }
 
 type Speed = "normal" | "slow"

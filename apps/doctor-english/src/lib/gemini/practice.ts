@@ -1,7 +1,7 @@
 import type { GoogleGenAI } from "@google/genai"
 import type { Practice, PracticeContent, SpeakingLevel } from "../lesson/practice.ts"
 import type { Lesson } from "../lesson/schema.ts"
-import { lessonContent } from "../lesson/content.ts"
+import { lessonContent, medicalSource } from "../lesson/content.ts"
 import { practiceSchema } from "../lesson/practice.ts"
 import { findUnsupportedNumbers } from "../lesson/quantities.ts"
 import { keepSupportedFacts } from "../lesson/verify-quotes.ts"
@@ -25,11 +25,13 @@ export async function createPractice(options: {
     client: options.client,
     model: options.model,
     schema: practiceSchema,
-    system: buildPracticeSystem(level, lesson.bookPages !== undefined),
+    system: buildPracticeSystem(level, lesson),
     parts: [
       {
         text: [
-          lesson.bookPages && lesson.situation && `<situation>\n${lesson.situation}\n</situation>`,
+          (lesson.bookPages || lesson.isConversation) &&
+            lesson.situation &&
+            `<situation>\n${lesson.situation}\n</situation>`,
           `<lesson title="${lesson.title}">\n${lessonContent(lesson)}\n</lesson>`,
         ]
           .filter(Boolean)
@@ -46,8 +48,8 @@ export function finishPractice(
   lesson: Lesson,
   level: SpeakingLevel,
 ): Practice {
-  const source = lessonContent(lesson)
-  const facts = keepSupportedFacts(content.facts, source)
+  const source = medicalSource(lesson)
+  const facts = source === null ? [] : keepSupportedFacts(content.facts, source)
   return {
     ...content,
     facts,
@@ -58,22 +60,28 @@ export function finishPractice(
     lessonId: lesson.id,
     level,
     createdAt: Date.now(),
-    droppedFacts: content.facts.length - facts.length,
+    droppedFacts: source === null ? 0 : content.facts.length - facts.length,
   }
 }
 
-function buildPracticeSystem(level: SpeakingLevel, isFromBook: boolean): string {
-  const [material, terms, topic] = isFromBook
+function buildPracticeSystem(level: SpeakingLevel, lesson: Lesson): string {
+  const [material, terms, topic] = lesson.isConversation
     ? [
-        `The lesson below is made of passages from a medical book or a hospital protocol, some of them in Vietnamese, and the doctor speaks at ${level}. Turn them into something they can say out loud today, in English.`,
-        "Use the usual English medical terms, in plain words when talking to a family",
-        "in the situation given",
+        `The lesson below is a conversation written for another level, and the doctor speaks at ${level}. Write it again for that level.`,
+        "Sound the way people talk: short reactions, questions back, ways to win time",
+        "in the situation given. It is about getting on with people, not about medicine",
       ]
-    : [
-        `The lesson below is written at C1, but the doctor speaks at ${level}. Turn it into something they can say out loud today.`,
-        "Keep medical terms exactly as the lesson has them, and simplify everything around them",
-        "on the lesson's topic. If the lesson is a monologue or a talk, make it a chat about that topic with a friend, a colleague or a member of the audience",
-      ]
+    : lesson.bookPages
+      ? [
+          `The lesson below is made of passages from a medical book or a hospital protocol, some of them in Vietnamese, and the doctor speaks at ${level}. Turn them into something they can say out loud today, in English.`,
+          "Use the usual English medical terms, in plain words when talking to a family",
+          "in the situation given",
+        ]
+      : [
+          `The lesson below is written at C1, but the doctor speaks at ${level}. Turn it into something they can say out loud today.`,
+          "Keep medical terms exactly as the lesson has them, and simplify everything around them",
+          "on the lesson's topic. If the lesson is a monologue or a talk, make it a chat about that topic with a friend, a colleague or a member of the audience",
+        ]
   return `You prepare English speaking practice for a Vietnamese paediatrician. ${material}
 
 Level: ${LEVEL_GUIDE[level]}. ${terms}.

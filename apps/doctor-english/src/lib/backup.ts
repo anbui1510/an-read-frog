@@ -14,10 +14,12 @@ import { z } from "./zod.ts"
 const FORMAT = "doctor-english"
 /** Versions of the app that know only 1 would drop the book pages and show facts without them. */
 const VERSION_WITH_BOOK_PAGES = 2
+/** Versions that know only 2 would check small talk as if it were medicine. */
+const VERSION_WITH_CONVERSATIONS = 3
 
 const backupSchema = z.object({
   format: z.literal(FORMAT),
-  version: z.literal([1, VERSION_WITH_BOOK_PAGES]),
+  version: z.literal([1, VERSION_WITH_BOOK_PAGES, VERSION_WITH_CONVERSATIONS]),
   lessons: z.array(lessonSchema).default([]),
   practices: z
     .array(
@@ -93,7 +95,7 @@ const backupSchema = z.object({
 
 export interface Backup {
   format: typeof FORMAT
-  version: 1 | typeof VERSION_WITH_BOOK_PAGES
+  version: 1 | typeof VERSION_WITH_BOOK_PAGES | typeof VERSION_WITH_CONVERSATIONS
   lessons: Lesson[]
   practices: Practice[]
   sessions: Omit<SessionRecord, "id">[]
@@ -112,7 +114,7 @@ export async function createBackup(): Promise<Backup> {
   const lessons = await db.lessons.toArray()
   return {
     format: FORMAT,
-    version: lessons.some((lesson) => lesson.bookPages) ? VERSION_WITH_BOOK_PAGES : 1,
+    version: oldestVersionFor(lessons),
     lessons,
     practices: await db.practices.toArray(),
     sessions: (await db.sessions.toArray()).map(withoutId),
@@ -122,6 +124,11 @@ export async function createBackup(): Promise<Backup> {
     cards: await db.cards.toArray(),
     settings: await getSettings(),
   }
+}
+
+function oldestVersionFor(lessons: Lesson[]): Backup["version"] {
+  if (lessons.some((lesson) => lesson.isConversation)) return VERSION_WITH_CONVERSATIONS
+  return lessons.some((lesson) => lesson.bookPages) ? VERSION_WITH_BOOK_PAGES : 1
 }
 
 function withoutId<Row extends { id: number }>(row: Row): Omit<Row, "id"> {

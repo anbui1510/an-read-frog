@@ -31,9 +31,15 @@ Gói bài `.json` có thể kèm đoạn sách hoặc phác đồ mà bài dựa
 
 - mục Ý y khoa ghi tên sách và số trang của từng ý, bấm vào để đọc câu gốc; mục Trang sách có đủ các đoạn bài dùng;
 - mọi phép kiểm tra so với đoạn sách, không so với hội thoại;
-- Hôm nay theo dõi bài khóa và bài từ sách riêng, và Bài học có bộ lọc Từ sách.
+- Hôm nay theo dõi từng loại bài riêng, và Bài học có bộ lọc Từ sách.
 
 Gói này mang `"version": 2`, nên bản app cũ từ chối thay vì bỏ mất nguồn. App chưa tự tạo được bài từ ảnh chụp trang sách.
+
+## Bài giao tiếp
+
+Bài có `"isConversation": true` chỉ để nói chuyện với người khác: đồng nghiệp, khách, gia đình bé, đời thường. Bài không nêu ý y khoa nào, nên app không so số bạn nói với bài, và không có mục Ý y khoa hay Bản gốc. Khi đóng vai, AI vẫn không được tự nêu liều, chỉ số hay chỉ định.
+
+Hôm nay đưa bài giao tiếp lên trước, bài theo tuần và bài từ sách nằm ngay dưới. Gói này mang `"version": 3`.
 
 ## Cách app giữ chính xác y khoa
 

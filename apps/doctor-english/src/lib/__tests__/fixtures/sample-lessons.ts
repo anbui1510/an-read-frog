@@ -122,3 +122,18 @@ export const BOOK_LESSON: Lesson = {
   bookPages: BOOK_PAGES,
   raw: BOOK_PAGES.map((page) => page.text).join("\n"),
 }
+
+/** Small talk: any number in it is somebody's own, not medicine. */
+export const CONVERSATION_LESSON: Lesson = {
+  id: "G1_01",
+  title: "Tea With a Colleague",
+  titleVi: "Uống trà với đồng nghiệp",
+  group: "life",
+  situation: "Giờ nghỉ ở phòng nhân viên.",
+  turns: [{ speaker: "Colleague", isLearner: false, en: "Long day?", vi: "Ngày dài hả?" }],
+  passages: [],
+  vocab: [],
+  patterns: [],
+  isConversation: true,
+  raw: "Colleague: Long day?",
+}

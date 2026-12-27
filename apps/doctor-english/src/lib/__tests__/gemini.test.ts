@@ -1,5 +1,6 @@
 import type { Feedback } from "../gemini/feedback.ts"
 import type { PracticeContent, RolePlay } from "../lesson/practice.ts"
+import type { Lesson } from "../lesson/schema.ts"
 import { describe, expect, it } from "vitest"
 import { describeGeminiError } from "../gemini/client.ts"
 import { checkFeedback, findStrayNumbers } from "../gemini/feedback.ts"
@@ -7,7 +8,7 @@ import { rankModels } from "../gemini/models.ts"
 import { finishPractice } from "../gemini/practice.ts"
 import { parseLesson } from "../lesson/parse-lesson.ts"
 import { rolePlayFromPractice } from "../lesson/practice.ts"
-import { DIALOGUE_LESSON } from "./fixtures/sample-lessons.ts"
+import { BOOK_LESSON, CONVERSATION_LESSON, DIALOGUE_LESSON } from "./fixtures/sample-lessons.ts"
 
 const lesson = parseLesson(DIALOGUE_LESSON)
 
@@ -107,6 +108,18 @@ describe("checkFeedback", () => {
     // Leaving out "per kilo" changes the dose, so that is not repeating.
     const shortened = [...transcript, { id: 3, who: "them" as const, text: "20 mg? Okay." }]
     expect(findStrayNumbers(rolePlay, shortened).them).toEqual(["20 mg"])
+  })
+
+  it("lets people talk about their own lives in a conversation lesson", () => {
+    const turns = [{ id: 1, who: "you" as const, text: "I have worked here for 12 years." }]
+    const strayIn = (from: Lesson) =>
+      findStrayNumbers(rolePlayFromPractice(from, finishPractice(CONTENT, from, "A2")), turns).you
+    expect(strayIn(CONVERSATION_LESSON)).toEqual([])
+    expect(strayIn(BOOK_LESSON)).toEqual(["12"])
+    expect(finishPractice(CONTENT, CONVERSATION_LESSON, "B2")).toMatchObject({
+      facts: [],
+      droppedFacts: 0,
+    })
   })
 
   it("makes no claim about sources when there is none", () => {

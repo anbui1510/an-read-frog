@@ -1,4 +1,4 @@
-import type { Practice } from "../lib/lesson/practice.ts"
+import type { Practice, SpeakingLevel } from "../lib/lesson/practice.ts"
 import type { BookPage, Lesson } from "../lib/lesson/schema.ts"
 import { cn } from "cn"
 import { useLiveQuery } from "dexie-react-hooks"
@@ -13,7 +13,7 @@ import { type Step, StepList } from "../components/step-list.tsx"
 import { db } from "../lib/db.ts"
 import { describeGeminiError } from "../lib/gemini/client.ts"
 import { createPractice } from "../lib/gemini/practice.ts"
-import { citePage, findBookPage, lessonContent } from "../lib/lesson/content.ts"
+import { citePage, findBookPage, medicalSource } from "../lib/lesson/content.ts"
 import { rolePlayFromPractice } from "../lib/lesson/practice.ts"
 import { findUnsupportedNumbers } from "../lib/lesson/quantities.ts"
 import { useSpeakLine } from "../lib/use-speak-line.ts"
@@ -126,16 +126,18 @@ export function LessonScreen({ lessonId }: { lessonId: string }) {
         </div>
       )}
 
-      <Segments
-        label="Phiên bản bài học"
-        className="mt-6"
-        options={[
-          { value: "spoken", label: `Bản nói ${level}` },
-          { value: "original", label: lesson.bookPages ? "Trang sách" : "Bản gốc" },
-        ]}
-        value={version}
-        onChange={setVersion}
-      />
+      {!lesson.isConversation && (
+        <Segments
+          label="Phiên bản bài học"
+          className="mt-6"
+          options={[
+            { value: "spoken", label: `Bản nói ${level}` },
+            { value: "original", label: lesson.bookPages ? "Trang sách" : "Bản gốc" },
+          ]}
+          value={version}
+          onChange={setVersion}
+        />
+      )}
 
       {version === "original" ? (
         lesson.bookPages ? (
@@ -155,10 +157,7 @@ export function LessonScreen({ lessonId }: { lessonId: string }) {
         <div className="mt-6 space-y-5">
           {lesson.situation && <p className="leading-relaxed">{lesson.situation}</p>}
           <p className="text-ink-soft leading-relaxed">
-            {lesson.bookPages
-              ? `Bài này chưa có bản nói mức ${level}. App sẽ nhờ Gemini viết hội thoại từ trang sách của bài, `
-              : `Bài gốc viết ở mức C1. App sẽ nhờ Gemini viết lại thành hội thoại câu ngắn mức ${level}, giữ nguyên thuật ngữ, `}
-            và chỉ dùng những ý y khoa có câu gốc trong bài. Làm một lần rồi lưu trong máy.
+            {describeRewriting(lesson, level)} Làm một lần rồi lưu trong máy.
           </p>
           {error && <Notice tone="problem">{error}</Notice>}
           {chosenModels ? (
@@ -176,6 +175,16 @@ export function LessonScreen({ lessonId }: { lessonId: string }) {
   )
 }
 
+function describeRewriting(lesson: Lesson, level: SpeakingLevel): string {
+  if (lesson.isConversation) {
+    return `Bài này chưa có bản nói mức ${level}. App sẽ nhờ Gemini viết lại hội thoại cho mức này.`
+  }
+  const task = lesson.bookPages
+    ? `Bài này chưa có bản nói mức ${level}. App sẽ nhờ Gemini viết hội thoại từ trang sách của bài`
+    : `Bài gốc viết ở mức C1. App sẽ nhờ Gemini viết lại thành hội thoại câu ngắn mức ${level}, giữ nguyên thuật ngữ`
+  return `${task}, và chỉ dùng những ý y khoa có câu gốc trong bài.`
+}
+
 function SpokenLesson({
   lesson,
   practice,
@@ -191,7 +200,7 @@ function SpokenLesson({
 }) {
   const speech = useSpeakLine()
   const { scenario } = practice
-  const source = lessonContent(lesson)
+  const source = medicalSource(lesson)
   const setup = [scenario.setting, scenario.openingLine, ...scenario.steps.map((step) => step.en)]
   const strayNumbers = findUnsupportedNumbers(setup.join(" "), source)
   return (
@@ -239,37 +248,39 @@ function SpokenLesson({
         </ul>
       </Section>
 
-      <Section
-        title="Ý y khoa trong bài"
-        note={
-          practice.facts.length > 0
-            ? "Khi đóng vai, AI chỉ được dùng những ý này. Mỗi ý đều có câu gốc trong bài."
-            : "Không có ý y khoa nào đối chiếu được với bài, nên AI sẽ không nói liều, chỉ số hay chỉ định."
-        }
-      >
-        <ul className="space-y-4">
-          {practice.facts.map((fact) => {
-            const page = findBookPage(fact.quote, lesson)
-            return (
-              <li key={fact.claim}>
-                <SpokenLine en={fact.claim} vi={fact.claimVi} />
-                <details className="mt-1">
-                  <summary className="text-partner min-h-8 cursor-pointer text-[0.9375rem]">
-                    {page ? citePage(page) : "Câu gốc"}
-                  </summary>
-                  <SourceQuote text={fact.quote} className="border-rule mt-1 border-l-2 pl-3" />
-                </details>
-              </li>
-            )
-          })}
-        </ul>
-        {practice.droppedFacts > 0 && (
-          <p className="text-ink-soft mt-4 text-[0.9375rem] leading-relaxed">
-            Đã bỏ {practice.droppedFacts} ý vì không khớp với bài gốc.
-          </p>
-        )}
-        {strayNumbers.length > 0 && <StrayNumbers numbers={strayNumbers} />}
-      </Section>
+      {!lesson.isConversation && (
+        <Section
+          title="Ý y khoa trong bài"
+          note={
+            practice.facts.length > 0
+              ? "Khi đóng vai, AI chỉ được dùng những ý này. Mỗi ý đều có câu gốc trong bài."
+              : "Không có ý y khoa nào đối chiếu được với bài, nên AI sẽ không nói liều, chỉ số hay chỉ định."
+          }
+        >
+          <ul className="space-y-4">
+            {practice.facts.map((fact) => {
+              const page = findBookPage(fact.quote, lesson)
+              return (
+                <li key={fact.claim}>
+                  <SpokenLine en={fact.claim} vi={fact.claimVi} />
+                  <details className="mt-1">
+                    <summary className="text-partner min-h-8 cursor-pointer text-[0.9375rem]">
+                      {page ? citePage(page) : "Câu gốc"}
+                    </summary>
+                    <SourceQuote text={fact.quote} className="border-rule mt-1 border-l-2 pl-3" />
+                  </details>
+                </li>
+              )
+            })}
+          </ul>
+          {practice.droppedFacts > 0 && (
+            <p className="text-ink-soft mt-4 text-[0.9375rem] leading-relaxed">
+              Đã bỏ {practice.droppedFacts} ý vì không khớp với bài gốc.
+            </p>
+          )}
+          {strayNumbers.length > 0 && <StrayNumbers numbers={strayNumbers} />}
+        </Section>
+      )}
 
       <div className="mt-9 space-y-3">
         {error && <Notice tone="problem">{error}</Notice>}

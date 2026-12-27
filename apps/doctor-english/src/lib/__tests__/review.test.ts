@@ -5,7 +5,7 @@ import { addNewCards, db, deleteLesson } from "../db.ts"
 import { checkTalkPlan } from "../gemini/talk.ts"
 import { parseLesson } from "../lesson/parse-lesson.ts"
 import { gradeCard, pickTodaysCards, type ReviewCard } from "../practice/review.ts"
-import { DIALOGUE_LESSON } from "./fixtures/sample-lessons.ts"
+import { CONVERSATION_LESSON, DIALOGUE_LESSON } from "./fixtures/sample-lessons.ts"
 
 const DAY_MS = 86_400_000
 const NOW = new Date(2027, 0, 10, 9).getTime()
@@ -157,6 +157,18 @@ describe("cards made from practice", () => {
       "He can drink.",
       "Some pain is expected.",
     ])
+  })
+
+  it("keeps the numbers people say in a conversation lesson", async () => {
+    await db.lessons.put(CONVERSATION_LESSON)
+    await db.practices.put({
+      ...practice,
+      lessonId: CONVERSATION_LESSON.id,
+      phrases: [{ en: "See you at 7.", vi: "Hẹn 7 giờ." }],
+    })
+    await db.sessions.add(session(CONVERSATION_LESSON.id, []) as never)
+    await addNewCards()
+    expect(await sentences()).toEqual(["See you at 7."])
   })
 
   it("lets go of a lesson's cards with the lesson", async () => {

@@ -2,7 +2,7 @@ import type { SessionRecord } from "../db.ts"
 import type { Practice } from "../lesson/practice.ts"
 import type { Lesson } from "../lesson/schema.ts"
 import { type Card, createEmptyCard, fsrs, Rating } from "ts-fsrs"
-import { lessonContent } from "../lesson/content.ts"
+import { medicalSource } from "../lesson/content.ts"
 import { findUnsupportedNumbers } from "../lesson/quantities.ts"
 import { normalizeForMatch } from "../lesson/text.ts"
 
@@ -95,7 +95,7 @@ export function collectCards(options: {
   now: number
 }): ReviewCard[] {
   const { sessions, practices, lessons, practisedIds, now } = options
-  const sources = new Map(lessons.map((lesson) => [lesson.id, lessonContent(lesson)]))
+  const sources = new Map(lessons.map((lesson) => [lesson.id, medicalSource(lesson)]))
   const cards = new Map<string, ReviewCard>()
   const add = (card: Pick<ReviewCard, "en" | "vi" | "said" | "whyVi" | "lessonId" | "addedAt">) => {
     const id = toCardId(card.en)

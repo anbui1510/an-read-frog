@@ -8,7 +8,7 @@ const MOST_LINES = 10
  * What to say after the app: the learner's own lines of the dialogue, then phrases that were not
  * in them. Lines with a number the lesson does not give are not worth learning by heart.
  */
-export function pickShadowLines(practice: Practice, source: string): Phrase[] {
+export function pickShadowLines(practice: Practice, source: string | null): Phrase[] {
   const picked: { line: Phrase; text: string }[] = []
   for (const { en, vi } of [
     ...practice.turns.filter((turn) => turn.isLearner),

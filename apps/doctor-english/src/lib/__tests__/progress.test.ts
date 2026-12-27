@@ -74,7 +74,7 @@ it("stays with a lesson until its role-play and its talk are done", () => {
   // The learner chose to move on.
   expect(next(done("W1_D2"), done("W1_D1"))).toEqual(["W1_D2", true])
   expect(next(done("W2_D1", "talk"), done("W2_D1"))).toBeNull()
-  // A lesson from a book in between does not lose the place in the course.
-  expect(next(done("S1_01"), done("W1_D2"))).toEqual(["W1_D2", true])
+  // A conversation or a lesson from a book in between does not lose the place in the course.
+  expect(next(done("G1_01"), done("S1_01"), done("W1_D2"))).toEqual(["W1_D2", true])
   expect(next(done("S1_01"))).toEqual(["W1_D1", false])
 })
