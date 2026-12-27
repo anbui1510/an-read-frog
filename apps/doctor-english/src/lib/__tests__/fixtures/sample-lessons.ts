@@ -1,3 +1,5 @@
+import type { Lesson } from "../../lesson/schema.ts"
+
 // Written for these tests. They follow the three layouts the real lessons come in, with
 // made-up content, because the real ones are private.
 
@@ -96,3 +98,27 @@ Có chứ. Cho tôi không đường nhé.
 | --- | --- | --- | --- |
 | **Tea break** | /ˈtiː breɪk/ | Giờ nghỉ uống trà | Let's take a tea break. |
 `
+
+const BOOK_PAGES = [
+  { book: "Sổ tay mẫu", year: 2020, page: 12, text: "Giữ chân bất động trong 4 giờ." },
+  {
+    book: "Sổ tay mẫu",
+    year: 2020,
+    page: 13,
+    text: "Cho bé uống nước sau 4 giờ.\nBáo nếu chảy máu.",
+  },
+]
+
+export const BOOK_LESSON: Lesson = {
+  id: "S1_01",
+  title: "After the Test: Rest and Water",
+  titleVi: "Dặn dò sau thủ thuật",
+  group: "clinic",
+  situation: "Dặn mẹ của bé 9 tuổi sau thủ thuật.",
+  turns: [],
+  passages: [],
+  vocab: [],
+  patterns: [],
+  bookPages: BOOK_PAGES,
+  raw: BOOK_PAGES.map((page) => page.text).join("\n"),
+}

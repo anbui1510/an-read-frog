@@ -101,9 +101,12 @@ describe("checkFeedback", () => {
   it("finds the numbers nobody took from the lesson", () => {
     const turns = [
       ...transcript,
-      { id: 3, who: "them" as const, text: "20 mg? My sister's boy gets 500 mg." },
+      { id: 3, who: "them" as const, text: "20 mg per kilo? My sister's boy gets 500 mg." },
     ]
-    expect(findStrayNumbers(rolePlay, turns)).toEqual({ you: ["20 mg"], them: ["500 mg"] })
+    expect(findStrayNumbers(rolePlay, turns)).toEqual({ you: ["20 mg/kg"], them: ["500 mg"] })
+    // Leaving out "per kilo" changes the dose, so that is not repeating.
+    const shortened = [...transcript, { id: 3, who: "them" as const, text: "20 mg? Okay." }]
+    expect(findStrayNumbers(rolePlay, shortened).them).toEqual(["20 mg"])
   })
 
   it("makes no claim about sources when there is none", () => {

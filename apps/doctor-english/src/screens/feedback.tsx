@@ -8,6 +8,7 @@ import { Button } from "../components/button.tsx"
 import { Caliper } from "../components/caliper.tsx"
 import { Notice, Page, Section, SpokenLine } from "../components/layout.tsx"
 import { SessionStrip } from "../components/session-strip.tsx"
+import { SourceQuote } from "../components/source-quote.tsx"
 import { SpeakButton } from "../components/speak-button.tsx"
 import { listLongPauses, LONG_PAUSE_MS } from "../lib/audio/turn-timing.ts"
 import { db } from "../lib/db.ts"
@@ -202,9 +203,9 @@ function FeedbackDetails({ feedback, session }: { feedback: Feedback; session: S
   const reviewed = feedback.sourceChecks.map((check) => check.said).join("\n")
   const strayNotes = [
     ...findUnreviewed(stray.you, reviewed).map(
-      (number) => `Bạn nói ${number}, bài không có số này.`,
+      (number) => `Bạn nói ${number}, bài không ghi như vậy.`,
     ),
-    ...stray.them.map((number) => `AI nói ${number}, bài không có số này. Đừng học theo.`),
+    ...stray.them.map((number) => `AI nói ${number}, bài không ghi như vậy. Đừng học theo.`),
   ]
   const done = new Set(feedback.steps.filter((step) => step.done).map((step) => step.index))
   return (
@@ -229,9 +230,7 @@ function FeedbackDetails({ feedback, session }: { feedback: Feedback; session: S
                   {check.noteVi}
                 </p>
                 {check.verdict === "contradicts" && (
-                  <blockquote lang="en" className="font-spoken text-ink-soft mt-2 leading-relaxed">
-                    “{check.quote}”
-                  </blockquote>
+                  <SourceQuote text={`“${check.quote}”`} className="text-ink-soft mt-2" />
                 )}
               </li>
             ))}

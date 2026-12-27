@@ -21,11 +21,20 @@ export function TodayScreen() {
   const { open, chosenModels } = useApp()
   const data = useLiveQuery(async () => {
     const lessons = (await db.lessons.toArray()).toSorted((a, b) => compareLessonIds(a.id, b.id))
-    const sessions = await db.sessions.orderBy("startedAt").reverse().limit(30).toArray()
+    const sessions = await db.sessions.orderBy("startedAt").reverse().toArray()
+    const next = findNextLesson(
+      lessons.filter((lesson) => !lesson.bookPages),
+      sessions,
+    )
+    const nextFromBook = findNextLesson(
+      lessons.filter((lesson) => lesson.bookPages),
+      sessions,
+    )
     return {
       lessons,
       sessions,
-      next: findNextLesson(lessons, sessions),
+      main: next ?? nextFromBook,
+      fromBook: next && nextFromBook,
       hasPractised: sessions.length > 0 || (await db.attempts.count()) > 0,
       dueCount: pickTodaysCards(await db.cards.toArray(), Date.now()).length,
     }
@@ -34,14 +43,14 @@ export function TodayScreen() {
     void addNewCards()
   }, [])
   if (!data) return null
-  const { lessons, sessions, next, hasPractised, dueCount } = data
+  const { lessons, sessions, main, fromBook, hasPractised, dueCount } = data
   const lastMeasured = sessions.find((session) => session.stats.medianDelayMs !== null)
 
   return (
     <Page>
       <div className="pb-20">
-        {next ? (
-          <NextLesson {...next} />
+        {main ? (
+          <NextLesson {...main} />
         ) : (
           <h1 className="pt-4 text-[1.75rem] leading-tight font-semibold">
             {lessons.length > 0 ? "Bạn đã nói hết các bài" : "Chuẩn bị ba thứ rồi bắt đầu nói"}
@@ -52,23 +61,35 @@ export function TodayScreen() {
           <SetupSteps hasKey={chosenModels !== null} hasLessons={lessons.length > 0} />
         )}
 
-        {hasPractised && (
+        {(fromBook || hasPractised) && (
           <ul className="border-rule mt-8 border-t">
-            <LinkRow title="Ôn tập" onClick={() => open({ name: "review" })}>
-              {dueCount > 0
-                ? `${dueCount} câu hôm nay, khoảng 5 phút`
-                : "Hôm nay không còn câu nào"}
-            </LinkRow>
-            <LinkRow title="Tiến bộ" onClick={() => open({ name: "progress" })}>
-              {lastMeasured?.stats.medianDelayMs != null ? (
-                <>
-                  Lần gần nhất, bạn trả lời sau{" "}
-                  <Caliper className="ml-1" ms={lastMeasured.stats.medianDelayMs} />
-                </>
-              ) : (
-                "Biểu đồ và các nhận xét đã có"
-              )}
-            </LinkRow>
+            {fromBook && (
+              <LinkRow
+                title="Hội thoại từ sách"
+                onClick={() => open({ name: "lesson", lessonId: fromBook.lesson.id })}
+              >
+                {fromBook.lesson.titleVi ?? fromBook.lesson.title}
+              </LinkRow>
+            )}
+            {hasPractised && (
+              <>
+                <LinkRow title="Ôn tập" onClick={() => open({ name: "review" })}>
+                  {dueCount > 0
+                    ? `${dueCount} câu hôm nay, khoảng 5 phút`
+                    : "Hôm nay không còn câu nào"}
+                </LinkRow>
+                <LinkRow title="Tiến bộ" onClick={() => open({ name: "progress" })}>
+                  {lastMeasured?.stats.medianDelayMs != null ? (
+                    <>
+                      Lần gần nhất, bạn trả lời sau{" "}
+                      <Caliper className="ml-1" ms={lastMeasured.stats.medianDelayMs} />
+                    </>
+                  ) : (
+                    "Biểu đồ và các nhận xét đã có"
+                  )}
+                </LinkRow>
+              </>
+            )}
           </ul>
         )}
 
