@@ -1,10 +1,13 @@
 import type { Lesson } from "../lib/lesson/schema.ts"
-import { IconCheck, IconChevronRight } from "@tabler/icons-react"
+import { IconChevronRight } from "@tabler/icons-react"
 import { useLiveQuery } from "dexie-react-hooks"
+import { useState } from "react"
 import { useApp } from "../app-context.ts"
 import { Button } from "../components/button.tsx"
 import { Caliper } from "../components/caliper.tsx"
 import { Page, Section } from "../components/layout.tsx"
+import { Segments } from "../components/segments.tsx"
+import { StepList } from "../components/step-list.tsx"
 import { SITUATIONS } from "../content/situations.ts"
 import { db } from "../lib/db.ts"
 import { compareLessonIds } from "../lib/lesson/schema.ts"
@@ -50,32 +53,53 @@ export function TodayScreen() {
           </button>
         )}
 
-        <Section
-          title="Nói nhanh 3 phút"
-          note="Chọn một tình huống và nói ngay, không cần chuẩn bị."
-        >
-          <ul className="border-rule border-t">
-            {SITUATIONS.map(({ id, titleVi, rolePlay }) => (
-              <li key={id} className="border-rule border-b">
-                <button
-                  type="button"
-                  className="flex min-h-14 w-full items-center justify-between gap-3 py-2.5 text-left"
-                  onClick={() => open({ name: "role-play", rolePlay, minutes: QUICK_MINUTES })}
-                >
-                  <span>
-                    <span className="block font-semibold">{titleVi}</span>
-                    <span lang="en" className="font-spoken text-ink-soft block">
-                      {rolePlay.title}
-                    </span>
-                  </span>
-                  <IconChevronRight aria-hidden className="text-ink-soft size-5 shrink-0" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </Section>
+        <QuickSituations />
       </div>
     </Page>
+  )
+}
+
+function QuickSituations() {
+  const { open } = useApp()
+  const [mode, setMode] = useState<"talk" | "reflex">("talk")
+  return (
+    <Section title="Nói nhanh" note="Chọn một tình huống và nói ngay, không cần chuẩn bị.">
+      <Segments
+        label="Cách luyện"
+        className="mb-3"
+        options={[
+          { value: "talk", label: `Hội thoại ${QUICK_MINUTES} phút` },
+          { value: "reflex", label: "Phản xạ 8 câu" },
+        ]}
+        value={mode}
+        onChange={setMode}
+      />
+      <ul className="border-rule border-t">
+        {SITUATIONS.map(({ id, titleVi, rolePlay }) => (
+          <li key={id} className="border-rule border-b">
+            <button
+              type="button"
+              className="flex min-h-14 w-full items-center justify-between gap-3 py-2.5 text-left"
+              onClick={() =>
+                open(
+                  mode === "talk"
+                    ? { name: "role-play", rolePlay, minutes: QUICK_MINUTES }
+                    : { name: "reflex", rolePlay, sourceId: `situation:${id}` },
+                )
+              }
+            >
+              <span>
+                <span className="block font-semibold">{titleVi}</span>
+                <span lang="en" className="font-spoken text-ink-soft block">
+                  {rolePlay.title}
+                </span>
+              </span>
+              <IconChevronRight aria-hidden className="text-ink-soft size-5 shrink-0" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Section>
   )
 }
 
@@ -103,29 +127,9 @@ function SetupSteps({ hasKey, hasLessons }: { hasKey: boolean; hasLessons: boole
     { label: "Kiểm tra micro", done: false, onClick: () => open({ name: "mic-check" }) },
   ]
   return (
-    <ol className="border-rule mt-6 border-t">
-      {steps.map((step, index) => (
-        <li key={step.label} className="border-rule border-b">
-          <button
-            type="button"
-            className="flex min-h-14 w-full items-center gap-4 py-2 text-left"
-            onClick={step.onClick}
-          >
-            <span className="flex w-6 justify-center font-semibold tabular-nums">
-              {step.done ? (
-                <IconCheck role="img" aria-label="Đã xong" className="text-done size-5" />
-              ) : (
-                index + 1
-              )}
-            </span>
-            <span className={step.done ? "text-ink-soft flex-1" : "flex-1 font-semibold"}>
-              {step.label}
-            </span>
-            <IconChevronRight aria-hidden className="text-ink-soft size-5" />
-          </button>
-        </li>
-      ))}
-    </ol>
+    <div className="mt-6">
+      <StepList steps={steps} />
+    </div>
   )
 }
 

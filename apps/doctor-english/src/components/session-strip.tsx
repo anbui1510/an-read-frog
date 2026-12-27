@@ -1,4 +1,5 @@
 import type { SpeechSegment } from "../lib/audio/turn-timing.ts"
+import { PaperGrid } from "./paper-grid.tsx"
 
 const ROW_MS = 30_000
 const WIDTH = 360
@@ -32,23 +33,7 @@ export function SessionStrip({
   return (
     <div className="overflow-hidden border border-(--paper-major)">
       <svg viewBox={`0 0 ${WIDTH} ${rows * ROW_HEIGHT}`} className="block w-full" aria-hidden>
-        <defs>
-          <pattern
-            id="strip-second"
-            width={PER_SECOND}
-            height={PER_SECOND}
-            patternUnits="userSpaceOnUse"
-          >
-            <path
-              d={`M ${PER_SECOND} 0 H 0 V ${PER_SECOND}`}
-              fill="none"
-              stroke="var(--paper-major)"
-              strokeWidth={0.5}
-            />
-          </pattern>
-        </defs>
-        <rect width={WIDTH} height={rows * ROW_HEIGHT} fill="var(--paper)" />
-        <rect width={WIDTH} height={rows * ROW_HEIGHT} fill="url(#strip-second)" />
+        <PaperGrid width={WIDTH} height={rows * ROW_HEIGHT} secondWidth={PER_SECOND} />
         {bars.map((bar) => {
           const x = ((bar.startMs % ROW_MS) / 1000) * PER_SECOND
           const width = Math.max(1, ((bar.endMs - bar.startMs) / 1000) * PER_SECOND)

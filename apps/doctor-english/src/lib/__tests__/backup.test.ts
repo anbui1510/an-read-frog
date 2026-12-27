@@ -40,10 +40,16 @@ describe("importText", () => {
   it("throws away the spoken version when its lesson changes", async () => {
     await importText(DIALOGUE_LESSON)
     await db.practices.put(structuredClone(PRACTICE) as never)
+    await db.reflexSets.bulkPut([
+      { sourceId: "W20_D2", level: "A2", createdAt: 1, prompts: [] },
+      { sourceId: "situation:free-talk", level: "A2", createdAt: 1, prompts: [] },
+    ])
     await importText(DIALOGUE_LESSON)
     expect(await db.practices.count()).toBe(1)
+    expect(await db.reflexSets.count()).toBe(2)
     await importText(DIALOGUE_LESSON.replace("15 mg/kg", "10 mg/kg"))
     expect(await db.practices.count()).toBe(0)
+    expect(await db.reflexSets.count()).toBe(1)
   })
 
   it("changes only the settings a lesson pack names", async () => {
@@ -70,6 +76,15 @@ it("restores a backup without doubling conversations, and never writes the key i
   await importText(DIALOGUE_LESSON)
   await db.practices.put(structuredClone(PRACTICE) as never)
   await db.sessions.add({ startedAt: 5, durationMs: 1, transcript: [] } as never)
+  await db.attempts.add({
+    kind: "reflex",
+    sourceId: "W20_D2",
+    startedAt: 7,
+    durationMs: 1,
+    speakingMs: 1,
+    medianDelayMs: 900,
+    reflex: { limitMs: 5000, inTime: 6, total: 8 },
+  })
 
   const json = JSON.stringify(await createBackup())
   expect(json).not.toContain("secret-key")
@@ -77,7 +92,19 @@ it("restores a backup without doubling conversations, and never writes the key i
   expect(await importText(json)).toEqual({ lessons: 1, sessions: 0 })
   await Promise.all(db.tables.map((table) => table.clear()))
   expect(await importText(json)).toEqual({ lessons: 1, sessions: 1 })
+  await importText(json)
   expect((await getSettings()).level).toBe("B1")
   expect(await db.practices.count()).toBe(1)
+  expect(await db.attempts.toArray()).toMatchObject([{ startedAt: 7, reflex: { inTime: 6 } }])
   expect(await getApiKey()).toBe("")
+})
+
+it("still takes a backup made before there were drills", async () => {
+  const old = {
+    format: "doctor-english",
+    version: 1,
+    sessions: [{ startedAt: 5, durationMs: 1, transcript: [] }],
+  }
+  expect(await importText(JSON.stringify(old))).toEqual({ lessons: 0, sessions: 1 })
+  expect(await db.attempts.count()).toBe(0)
 })

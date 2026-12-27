@@ -1,52 +1,93 @@
+import type { DrillTools } from "./use-drill.ts"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useApp } from "../app-context.ts"
 import { audioSession } from "./audio/audio-session.ts"
-import { describeGeminiError } from "./gemini/client.ts"
-import { speakLine, type SpokenLine } from "./gemini/speech.ts"
+import { hasDeviceVoice } from "./audio/device-voice.ts"
+import { describeError } from "./describe-error.ts"
+import { readAloud, type ReadAloudResult } from "./read-aloud.ts"
+import { loadSpokenLine } from "./spoken-line.ts"
 
-// Lines are asked for again and again while they are being learned.
-const spokenLines = new Map<string, SpokenLine>()
-
-/** Reads lines aloud, one at a time. `null` when the key has no speech model. */
-export function useSpeakLine() {
+/** Gets the sound of a line in the chosen voice. Null when the key has no speech model. */
+function useLoadLine() {
   const { settings, chosenModels, getClient } = useApp()
-  const [activeLine, setActiveLine] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const latest = useRef(0)
   const model = chosenModels?.speech ?? null
   const { voice } = settings
-
-  useEffect(
-    () => () => {
-      latest.current++
-    },
-    [],
+  const load = useCallback(
+    (text: string) => loadSpokenLine({ getClient, model: model!, voice, text }),
+    [getClient, model, voice],
   )
+  return model ? load : null
+}
+
+/** Reads lines aloud, one at a time. `speak` is null when nothing here can. */
+export function useSpeakLine() {
+  const load = useLoadLine()
+  const [activeLine, setActiveLine] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const request = useRef<AbortController | null>(null)
+  useEffect(() => () => request.current?.abort(), [])
 
   const speak = useCallback(
     async (text: string) => {
-      if (!model) return
-      const request = ++latest.current
+      request.current?.abort()
+      const controller = new AbortController()
+      const { signal } = controller
+      request.current = controller
       setError(null)
       setActiveLine(text)
       try {
         // Before anything else is awaited: Safari starts audio only straight from the tap.
         const player = await audioSession.getPlayer()
-        const key = `${model}|${voice}|${text}`
-        const line =
-          spokenLines.get(key) ??
-          (await speakLine({ client: await getClient(), model, voice, text }))
-        spokenLines.set(key, line)
-        if (request !== latest.current) return
-        await player.playOnce(line.pcm, line.sampleRate)
+        await readAloud({ player, text, load, signal })
       } catch (failure) {
-        if (request === latest.current) setError(describeGeminiError(failure))
+        if (!signal.aborted) setError(describeError(failure))
       } finally {
-        if (request === latest.current) setActiveLine(null)
+        if (!signal.aborted) setActiveLine(null)
       }
     },
-    [getClient, model, voice],
+    [load],
   )
 
-  return { speak: model ? speak : null, activeLine, error }
+  return { speak: load || hasDeviceVoice ? speak : null, activeLine, error }
+}
+
+/** Reads the lines of a drill, which goes on in writing when nothing can read them. */
+export function useDrillVoice() {
+  const load = useLoadLine()
+  const [note, setNote] = useState<string | null>(null)
+
+  /** Resolves to null when the line could not be read. */
+  const read = useCallback(
+    async (
+      text: string,
+      { player, signal, isSlow }: DrillTools & { isSlow?: boolean },
+    ): Promise<ReadAloudResult | null> => {
+      try {
+        const result = await readAloud({ player, text, load, isSlow, signal })
+        if (result.line) setNote(null)
+        else setNote(`Đang dùng giọng đọc của máy. ${describeFailure(result.failure)}`)
+        return result
+      } catch (failure) {
+        if (signal.aborted) throw failure
+        setNote(`Không đọc thành tiếng được nên app hiện chữ. ${describeFailure(failure)}`)
+        return null
+      }
+    },
+    [load],
+  )
+
+  /** Fetches the next line early, so it is there when its turn comes. */
+  const prepare = useCallback(
+    (text: string | undefined) => {
+      // A failure shows when the line is read.
+      if (text) load?.(text).catch(() => {})
+    },
+    [load],
+  )
+
+  return { read, prepare, note }
+}
+
+function describeFailure(failure: unknown): string {
+  return failure === null ? "Key này không có giọng đọc của Gemini." : describeError(failure)
 }
