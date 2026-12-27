@@ -1,0 +1,68 @@
+import { z } from "../zod.ts"
+
+export const LESSON_GROUPS = ["life", "clinic", "cathlab"] as const
+export type LessonGroup = (typeof LESSON_GROUPS)[number]
+
+export const LESSON_GROUP_LABELS: Record<LessonGroup, string> = {
+  life: "Đời thường",
+  clinic: "Phòng khám và buồng bệnh",
+  cathlab: "Cath Lab và học thuật",
+}
+
+const lessonTurnSchema = z.object({
+  speaker: z.string(),
+  isLearner: z.boolean(),
+  en: z.string(),
+  vi: z.string().optional(),
+})
+
+const passageSchema = z.object({ en: z.string(), vi: z.string().optional() })
+
+const vocabSchema = z.object({
+  term: z.string(),
+  ipa: z.string().optional(),
+  kind: z.string().optional(),
+  meaning: z.string(),
+  example: z.string().optional(),
+})
+
+const patternSchema = z.object({
+  name: z.string(),
+  purpose: z.string().optional(),
+  structure: z.string().optional(),
+  examples: z.array(z.string()),
+})
+
+export const lessonSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  titleVi: z.string().optional(),
+  group: z.enum(LESSON_GROUPS).optional(),
+  goal: z.string().optional(),
+  situation: z.string().optional(),
+  turns: z.array(lessonTurnSchema),
+  passages: z.array(passageSchema),
+  /** Vietnamese text that could not be matched line by line. */
+  translation: z.string().optional(),
+  vocab: z.array(vocabSchema),
+  patterns: z.array(patternSchema),
+  drill: z.string().optional(),
+  /** The whole document. Every medical fact the app uses is checked against this text. */
+  raw: z.string().min(1),
+})
+
+export type Lesson = z.infer<typeof lessonSchema>
+export type LessonTurn = z.infer<typeof lessonTurnSchema>
+export type Passage = z.infer<typeof passageSchema>
+export type VocabItem = z.infer<typeof vocabSchema>
+export type SentencePattern = z.infer<typeof patternSchema>
+
+/** Orders W2_D1 before W10_D1; ids in another form go last, alphabetically. */
+export function compareLessonIds(a: string, b: string): number {
+  const rank = (id: string) => {
+    const match = /^W(\d+)_D(\d+)$/.exec(id)
+    return match ? Number(match[1]) * 100 + Number(match[2]) : Number.POSITIVE_INFINITY
+  }
+  const [rankA, rankB] = [rank(a), rank(b)]
+  return rankA === rankB ? a.localeCompare(b) : rankA < rankB ? -1 : 1
+}

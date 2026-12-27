@@ -1,0 +1,113 @@
+import { describe, expect, it } from "vitest"
+import { lessonContent } from "../lesson/content.ts"
+import { parseLesson } from "../lesson/parse-lesson.ts"
+import { extractQuantities, findUnsupportedNumbers } from "../lesson/quantities.ts"
+import { isQuoteInSource, keepSupportedFacts } from "../lesson/verify-quotes.ts"
+import { DIALOGUE_LESSON } from "./fixtures/sample-lessons.ts"
+
+describe("isQuoteInSource", () => {
+  it("sees past markdown, quote marks and dashes", () => {
+    expect(
+      isQuoteInSource("We give him paracetamol 15 mg/kg every 6 hours.", DIALOGUE_LESSON),
+    ).toBe(true)
+    expect(isQuoteInSource("“He can start with sips of water today.”", DIALOGUE_LESSON)).toBe(true)
+  })
+
+  it("refuses a changed dose, a paraphrase and a quote too short to prove anything", () => {
+    expect(
+      isQuoteInSource("We give him paracetamol 10 mg/kg every 6 hours.", DIALOGUE_LESSON),
+    ).toBe(false)
+    expect(isQuoteInSource("Water is allowed from the first day.", DIALOGUE_LESSON)).toBe(false)
+    expect(isQuoteInSource("pain", DIALOGUE_LESSON)).toBe(false)
+  })
+})
+
+describe("extractQuantities", () => {
+  it.each([
+    ["0,03 mcg/kg/min", [[0.03, "mcg"]]],
+    [
+      "1,000 mL over 6.0 hours",
+      [
+        [1000, "ml"],
+        [6, null],
+      ],
+    ],
+    ["15 milligrams per kilo", [[15, "mg"]]],
+    ["fifteen milligrams", [[15, "mg"]]],
+    ["one hundred and twenty-five mL", [[125, "ml"]]],
+    ["zero point zero five micrograms", [[0.05, "mcg"]]],
+    [
+      "10–15 mg/kg",
+      [
+        [10, "mg"],
+        [15, "mg"],
+      ],
+    ],
+    [
+      "10 to 15 mg/kg",
+      [
+        [10, "mg"],
+        [15, "mg"],
+      ],
+    ],
+    [
+      "38,5 độ, 38.5°C",
+      [
+        [38.5, "°"],
+        [38.5, "°"],
+      ],
+    ],
+    [
+      "a 6 Fr sheath and 25 mmHg",
+      [
+        [6, "fr"],
+        [25, "mmhg"],
+      ],
+    ],
+    [
+      "a 5-mm device for 3 months",
+      [
+        [5, "mm"],
+        [3, null],
+      ],
+    ],
+  ])("reads %s", (text, expected) => {
+    expect(extractQuantities(text).map(({ value, unit }) => [value, unit])).toEqual(expected)
+  })
+})
+
+describe("findUnsupportedNumbers", () => {
+  const source = lessonContent(parseLesson(DIALOGUE_LESSON))
+
+  it("lists the numbers the lesson does not give", () => {
+    expect(findUnsupportedNumbers("Give 15 mg/kg, at most 60 mg/kg a day", source)).toEqual([
+      "60 mg",
+    ])
+    expect(findUnsupportedNumbers("Fifteen milligrams per kilo, every six hours", source)).toEqual(
+      [],
+    )
+  })
+
+  it("is not fooled by the lesson code, week 20, or by the same number in another unit", () => {
+    expect(findUnsupportedNumbers("Paracetamol, 20 mg/kg", source)).toEqual(["20 mg"])
+    expect(findUnsupportedNumbers("Give him 6 mg", source)).toEqual(["6 mg"])
+  })
+
+  it("does not take the pronoun for a number", () => {
+    expect(findUnsupportedNumbers("This one is easier.", "No numbers here.")).toEqual([])
+  })
+})
+
+it("keeps a fact only when its quote is real and covers its numbers", () => {
+  const quote = "We give him paracetamol 15 mg/kg every 6 hours."
+  const facts = [
+    {
+      claim: "Paracetamol is 15 mg/kg every 6 hours",
+      claimVi: "Paracetamol 15 mg/kg mỗi 6 giờ",
+      quote,
+    },
+    { claim: "Paracetamol is 15 mg/kg every 4 hours", claimVi: "Paracetamol 15 mg/kg", quote },
+    { claim: "Ibuprofen is safe too", claimVi: "", quote: "Ibuprofen is also safe for him." },
+  ]
+  expect(keepSupportedFacts(facts, DIALOGUE_LESSON)).toEqual([facts[0]])
+})
