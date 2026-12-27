@@ -26,6 +26,18 @@ export function listResponseDelays(segments: SpeechSegment[]): number[] {
   return delays
 }
 
+/** Longer than it takes to breathe or to look for a word. */
+export const LONG_PAUSE_MS = 2000
+
+/** Where a talk came to a stop, from its first word to its last. */
+export function listLongPauses(segments: SpeechSegment[]): { startMs: number; endMs: number }[] {
+  return segments.flatMap((segment, index) => {
+    const previous = segments[index - 1]
+    const isLong = previous && segment.startMs - previous.endMs >= LONG_PAUSE_MS
+    return isLong ? [{ startMs: previous.endMs, endMs: segment.startMs }] : []
+  })
+}
+
 export function median(values: number[]): number | null {
   if (values.length === 0) return null
   const sorted = values.toSorted((a, b) => a - b)

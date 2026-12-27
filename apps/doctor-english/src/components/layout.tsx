@@ -84,7 +84,7 @@ export function Notice({
     <div
       role={tone === "problem" ? "alert" : undefined}
       className={cn(
-        "border-l-4 py-1 pl-4 text-[0.9375rem] leading-relaxed",
+        "border-l-4 py-1 pl-4 text-[0.9375rem] leading-relaxed wrap-anywhere",
         tone === "problem" ? "border-caliper" : "border-partner",
       )}
     >

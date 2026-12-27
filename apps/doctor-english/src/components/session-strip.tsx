@@ -1,4 +1,4 @@
-import type { SpeechSegment } from "../lib/audio/turn-timing.ts"
+import { listLongPauses, type SpeechSegment } from "../lib/audio/turn-timing.ts"
 import { PaperGrid } from "./paper-grid.tsx"
 
 const ROW_MS = 30_000
@@ -18,9 +18,15 @@ interface Bar {
 export function SessionStrip({
   segments,
   durationMs,
+  showPauses = false,
+  penMs,
 }: {
   segments: SpeechSegment[]
   durationMs: number
+  /** Marks long pauses within the learner's own speech, for a talk given alone. */
+  showPauses?: boolean
+  /** Where the pen is, while the strip is still being written. */
+  penMs?: number
 }) {
   const rows = Math.max(1, Math.ceil(durationMs / ROW_MS))
   const bars: Bar[] = segments.flatMap((segment, index) => {
@@ -29,6 +35,11 @@ export function SessionStrip({
     if (segment.who !== "you" || previous?.who !== "them" || segment.afterHelp) return own
     return [...splitByRow(previous.endMs, segment.startMs, "wait", `w${index}`), ...own]
   })
+  if (showPauses) {
+    listLongPauses(segments).forEach(({ startMs, endMs }) => {
+      bars.push(...splitByRow(startMs, endMs, "wait", `p${startMs}`))
+    })
+  }
 
   return (
     <div className="overflow-hidden border border-(--paper-major)">
@@ -60,6 +71,12 @@ export function SessionStrip({
             />
           )
         })}
+        {penMs !== undefined && (
+          <path
+            d={`M ${((penMs % ROW_MS) / 1000) * PER_SECOND} ${Math.floor(penMs / ROW_MS) * ROW_HEIGHT + 4} v ${ROW_HEIGHT - 8}`}
+            stroke="var(--ink-soft)"
+          />
+        )}
       </svg>
     </div>
   )

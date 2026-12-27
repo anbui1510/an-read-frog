@@ -9,6 +9,7 @@ import { Caliper } from "../components/caliper.tsx"
 import { Notice, Page, Section, SpokenLine } from "../components/layout.tsx"
 import { SessionStrip } from "../components/session-strip.tsx"
 import { SpeakButton } from "../components/speak-button.tsx"
+import { listLongPauses, LONG_PAUSE_MS } from "../lib/audio/turn-timing.ts"
 import { db } from "../lib/db.ts"
 import { describeGeminiError } from "../lib/gemini/client.ts"
 import { createFeedback, findStrayNumbers } from "../lib/gemini/feedback.ts"
@@ -43,7 +44,16 @@ export function FeedbackScreen({ sessionId }: { sessionId: number }) {
     let running = inProgress.get(sessionId)
     if (!running) {
       running = getClient()
-        .then((client) => createFeedback({ client, model, rolePlay, level, transcript }))
+        .then((client) =>
+          createFeedback({
+            client,
+            model,
+            rolePlay,
+            level,
+            transcript,
+            isTalk: session.kind === "talk",
+          }),
+        )
         .then(async (feedback) => {
           await db.sessions.update(sessionId, { feedback })
         })
@@ -55,6 +65,8 @@ export function FeedbackScreen({ sessionId }: { sessionId: number }) {
 
   if (!session) return null
   const { stats, feedback, rolePlay } = session
+  const isTalk = session.kind === "talk"
+  const speakingSeconds = Math.round(stats.speakingMs / 1000)
 
   return (
     <Page
@@ -63,11 +75,15 @@ export function FeedbackScreen({ sessionId }: { sessionId: number }) {
           <Button
             variant="soft"
             onClick={() =>
-              replace({
-                name: "role-play",
-                rolePlay,
-                minutes: Math.max(3, Math.round(session.durationMs / 60_000)),
-              })
+              replace(
+                isTalk && rolePlay.lessonId !== null
+                  ? { name: "talk", lessonId: rolePlay.lessonId }
+                  : {
+                      name: "role-play",
+                      rolePlay,
+                      minutes: Math.max(3, Math.round(session.durationMs / 60_000)),
+                    },
+              )
             }
           >
             Nói lại
@@ -82,10 +98,16 @@ export function FeedbackScreen({ sessionId }: { sessionId: number }) {
       </p>
 
       <Timing session={session} previousDelayMs={data?.previous?.stats.medianDelayMs ?? null} />
-      <SessionStrip segments={session.segments} durationMs={session.durationMs} />
+      <SessionStrip
+        segments={session.segments}
+        durationMs={session.durationMs}
+        showPauses={isTalk}
+      />
       <p className="text-ink-soft mt-2 text-[0.9375rem] leading-relaxed">
-        Mỗi hàng là 30 giây. Xanh là AI, đậm là bạn, đỏ là lúc bạn nghĩ trước khi trả lời.
-        {stats.speakingMs > 0 && ` Bạn nói tổng cộng ${Math.round(stats.speakingMs / 1000)} giây.`}
+        {isTalk
+          ? `Mỗi hàng là 30 giây. Đậm là lúc bạn nói, đỏ là chỗ ngừng từ ${LONG_PAUSE_MS / 1000} giây. Bạn nói ${speakingSeconds} trong ${Math.round(session.durationMs / 1000)} giây.`
+          : "Mỗi hàng là 30 giây. Xanh là AI, đậm là bạn, đỏ là lúc bạn nghĩ trước khi trả lời."}
+        {!isTalk && speakingSeconds > 0 && ` Bạn nói tổng cộng ${speakingSeconds} giây.`}
       </p>
 
       {feedback ? (
@@ -102,14 +124,16 @@ export function FeedbackScreen({ sessionId }: { sessionId: number }) {
           ) : (
             <p className="text-ink-soft">
               {model
-                ? "Đang đọc lại cuộc nói chuyện"
+                ? isTalk
+                  ? "Đang đọc lại bài nói"
+                  : "Đang đọc lại cuộc nói chuyện"
                 : "Nhập Gemini API key trong Cài đặt để xem nhận xét."}
             </p>
           )}
         </div>
       )}
 
-      <Section title="Toàn bộ cuộc nói chuyện">
+      <Section title={isTalk ? "Toàn bộ bài nói" : "Toàn bộ cuộc nói chuyện"}>
         <details>
           <summary className="text-partner min-h-8 cursor-pointer">Xem lời thoại</summary>
           <ol className="mt-3 space-y-3">
@@ -118,9 +142,11 @@ export function FeedbackScreen({ sessionId }: { sessionId: number }) {
                 key={turn.id}
                 lang="en"
                 className={
-                  turn.who === "you"
-                    ? "font-spoken ml-8 leading-relaxed font-bold"
-                    : "font-spoken text-partner mr-8 leading-relaxed"
+                  isTalk
+                    ? "font-spoken leading-relaxed"
+                    : turn.who === "you"
+                      ? "font-spoken ml-8 leading-relaxed font-bold"
+                      : "font-spoken text-partner mr-8 leading-relaxed"
                 }
               >
                 {turn.text.trim()}
@@ -141,6 +167,7 @@ function Timing({
   previousDelayMs: number | null
 }) {
   const { medianDelayMs, wordsPerMinute } = session.stats
+  const pauses = listLongPauses(session.segments).length
   return (
     <div className="mt-6 mb-4 space-y-1 text-lg leading-relaxed">
       {medianDelayMs !== null && (
@@ -155,6 +182,9 @@ function Timing({
             </span>
           )}
         </p>
+      )}
+      {session.kind === "talk" && (
+        <p>{pauses === 0 ? "Bạn không ngừng lâu lần nào" : `Bạn ngừng lâu ${pauses} lần`}</p>
       )}
       {wordsPerMinute !== null && (
         <p>
@@ -239,7 +269,7 @@ function FeedbackDetails({ feedback, session }: { feedback: Feedback; session: S
         <p className="text-ink-soft mt-6 leading-relaxed">Không có lỗi nào đáng dừng lại để sửa.</p>
       )}
 
-      <Section title="Việc đã làm được">
+      <Section title={session.kind === "talk" ? "Phần đã nói tới" : "Việc đã làm được"}>
         <ul className="space-y-2">
           {session.rolePlay.scenario.steps.map((step, index) => {
             const isDone = done.has(index + 1)

@@ -1,7 +1,8 @@
+import type { ReactNode } from "react"
 import type { Lesson } from "../lib/lesson/schema.ts"
 import { IconChevronRight } from "@tabler/icons-react"
 import { useLiveQuery } from "dexie-react-hooks"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useApp } from "../app-context.ts"
 import { Button } from "../components/button.tsx"
 import { Caliper } from "../components/caliper.tsx"
@@ -9,8 +10,10 @@ import { Page, Section } from "../components/layout.tsx"
 import { Segments } from "../components/segments.tsx"
 import { StepList } from "../components/step-list.tsx"
 import { SITUATIONS } from "../content/situations.ts"
-import { db } from "../lib/db.ts"
+import { addNewCards, db } from "../lib/db.ts"
 import { compareLessonIds } from "../lib/lesson/schema.ts"
+import { findNextLesson } from "../lib/practice/next-lesson.ts"
+import { pickTodaysCards } from "../lib/practice/review.ts"
 
 const QUICK_MINUTES = 3
 
@@ -19,17 +22,26 @@ export function TodayScreen() {
   const data = useLiveQuery(async () => {
     const lessons = (await db.lessons.toArray()).toSorted((a, b) => compareLessonIds(a.id, b.id))
     const sessions = await db.sessions.orderBy("startedAt").reverse().limit(30).toArray()
-    return { lessons, sessions, nextLesson: findNextLesson(lessons, sessions) }
+    return {
+      lessons,
+      sessions,
+      next: findNextLesson(lessons, sessions),
+      hasPractised: sessions.length > 0 || (await db.attempts.count()) > 0,
+      dueCount: pickTodaysCards(await db.cards.toArray(), Date.now()).length,
+    }
   })
+  useEffect(() => {
+    void addNewCards()
+  }, [])
   if (!data) return null
-  const { lessons, sessions, nextLesson } = data
+  const { lessons, sessions, next, hasPractised, dueCount } = data
   const lastMeasured = sessions.find((session) => session.stats.medianDelayMs !== null)
 
   return (
     <Page>
       <div className="pb-20">
-        {nextLesson ? (
-          <NextLesson lesson={nextLesson} />
+        {next ? (
+          <NextLesson {...next} />
         ) : (
           <h1 className="pt-4 text-[1.75rem] leading-tight font-semibold">
             {lessons.length > 0 ? "Bạn đã nói hết các bài" : "Chuẩn bị ba thứ rồi bắt đầu nói"}
@@ -40,22 +52,55 @@ export function TodayScreen() {
           <SetupSteps hasKey={chosenModels !== null} hasLessons={lessons.length > 0} />
         )}
 
-        {lastMeasured?.stats.medianDelayMs != null && (
-          <button
-            type="button"
-            className="border-rule mt-8 flex w-full items-center justify-between gap-3 border-y py-4 text-left"
-            onClick={() => open({ name: "feedback", sessionId: lastMeasured.id })}
-          >
-            <span className="leading-relaxed">
-              Lần gần nhất, bạn trả lời sau <Caliper ms={lastMeasured.stats.medianDelayMs} />
-            </span>
-            <IconChevronRight aria-hidden className="text-ink-soft size-5 shrink-0" />
-          </button>
+        {hasPractised && (
+          <ul className="border-rule mt-8 border-t">
+            <LinkRow title="Ôn tập" onClick={() => open({ name: "review" })}>
+              {dueCount > 0
+                ? `${dueCount} câu hôm nay, khoảng 5 phút`
+                : "Hôm nay không còn câu nào"}
+            </LinkRow>
+            <LinkRow title="Tiến bộ" onClick={() => open({ name: "progress" })}>
+              {lastMeasured?.stats.medianDelayMs != null ? (
+                <>
+                  Lần gần nhất, bạn trả lời sau{" "}
+                  <Caliper className="ml-1" ms={lastMeasured.stats.medianDelayMs} />
+                </>
+              ) : (
+                "Biểu đồ và các nhận xét đã có"
+              )}
+            </LinkRow>
+          </ul>
         )}
 
         <QuickSituations />
       </div>
     </Page>
+  )
+}
+
+function LinkRow({
+  title,
+  onClick,
+  children,
+}: {
+  title: string
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <li className="border-rule border-b">
+      <button
+        type="button"
+        className="flex min-h-14 w-full items-center justify-between gap-3 py-2.5 text-left"
+        onClick={onClick}
+      >
+        <span>
+          <span className="block font-semibold">{title}</span>
+          <span className="text-ink-soft block text-[0.9375rem] leading-relaxed">{children}</span>
+        </span>
+        <IconChevronRight aria-hidden className="text-ink-soft size-5 shrink-0" />
+      </button>
+    </li>
   )
 }
 
@@ -103,11 +148,13 @@ function QuickSituations() {
   )
 }
 
-function NextLesson({ lesson }: { lesson: Lesson }) {
+function NextLesson({ lesson, hasStarted }: { lesson: Lesson; hasStarted: boolean }) {
   const { open } = useApp()
   return (
     <section className="pt-4">
-      <p className="text-ink-soft text-[0.9375rem]">Bài tiếp theo</p>
+      <p className="text-ink-soft text-[0.9375rem]">
+        {hasStarted ? "Bài đang học" : "Bài tiếp theo"}
+      </p>
       <h1 lang="en" className="font-spoken mt-1 text-[1.875rem] leading-[1.15] font-bold">
         {lesson.title}
       </h1>
@@ -131,14 +178,4 @@ function SetupSteps({ hasKey, hasLessons }: { hasKey: boolean; hasLessons: boole
       <StepList steps={steps} />
     </div>
   )
-}
-
-/** The lesson after the last one talked through, in course order. */
-function findNextLesson(
-  lessons: Lesson[],
-  sessions: { rolePlay: { lessonId: string | null } }[],
-): Lesson | undefined {
-  const lastId = sessions.find((session) => session.rolePlay.lessonId !== null)?.rolePlay.lessonId
-  if (!lastId) return lessons[0]
-  return lessons.find((lesson) => compareLessonIds(lesson.id, lastId) > 0)
 }
