@@ -2,7 +2,7 @@ import type { ReactNode } from "react"
 import { useEffect, useRef, useState } from "react"
 import { useApp } from "../app-context.ts"
 import { Button } from "../components/button.tsx"
-import { BackButtonPage, Notice } from "../components/layout.tsx"
+import { Notice, Page } from "../components/layout.tsx"
 import { SITUATIONS } from "../content/situations.ts"
 import { audioSession, describeAudioError } from "../lib/audio/audio-session.ts"
 import { concatPcm16, floatToPcm16, MIC_SAMPLE_RATE } from "../lib/audio/pcm.ts"
@@ -27,7 +27,7 @@ export function MicCheckScreen() {
   }
 
   return (
-    <BackButtonPage title="Kiểm tra micro">
+    <Page title="Kiểm tra micro">
       {error && <Notice tone="problem">{error}</Notice>}
       <ol className="divide-rule border-rule mt-2 divide-y border-y">
         <Step number={1} title="Micro nghe được bạn">
@@ -75,7 +75,7 @@ export function MicCheckScreen() {
           kHz.
         </p>
       )}
-    </BackButtonPage>
+    </Page>
   )
 }
 

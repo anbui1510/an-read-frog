@@ -17,7 +17,7 @@ import { useSpeakLine } from "../lib/use-speak-line.ts"
 import { MissingLesson } from "./lessons.tsx"
 
 export function LessonScreen({ lessonId }: { lessonId: string }) {
-  const { settings, chosenModels, getClient, open, goBack } = useApp()
+  const { settings, chosenModels, getClient, open } = useApp()
   const { level } = settings
   const [version, setVersion] = useState<"spoken" | "original">("spoken")
   const [isCreating, setIsCreating] = useState(false)
@@ -71,7 +71,6 @@ export function LessonScreen({ lessonId }: { lessonId: string }) {
 
   return (
     <Page
-      onBack={goBack}
       footer={
         practice ? (
           <Button className="w-full" onClick={start}>

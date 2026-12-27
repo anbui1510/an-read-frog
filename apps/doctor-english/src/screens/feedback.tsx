@@ -19,7 +19,7 @@ import { useSpeakLine } from "../lib/use-speak-line.ts"
 const inProgress = new Map<number, Promise<void>>()
 
 export function FeedbackScreen({ sessionId }: { sessionId: number }) {
-  const { chosenModels, getClient, goBack, goHome, replace } = useApp()
+  const { chosenModels, getClient, goHome, replace } = useApp()
   const [error, setError] = useState<string | null>(null)
   const data = useLiveQuery(async () => {
     const session = await db.sessions.get(sessionId)
@@ -58,7 +58,6 @@ export function FeedbackScreen({ sessionId }: { sessionId: number }) {
 
   return (
     <Page
-      onBack={goBack}
       footer={
         <div className="grid grid-cols-2 gap-3">
           <Button
