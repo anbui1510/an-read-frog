@@ -1,6 +1,6 @@
 import type { Lesson } from "./schema.ts"
 import { z } from "../zod.ts"
-import { lessonContent } from "./content.ts"
+import { medicalSource } from "./content.ts"
 
 export const SPEAKING_LEVELS = ["A2", "B1", "B2"] as const
 export type SpeakingLevel = (typeof SPEAKING_LEVELS)[number]
@@ -72,7 +72,7 @@ export function rolePlayFromPractice(lesson: Lesson, practice: Practice): RolePl
     scenario: practice.scenario,
     phrases: practice.phrases,
     facts: practice.facts,
-    source: lessonContent(lesson),
+    source: medicalSource(lesson),
     lessonId: lesson.id,
   }
 }

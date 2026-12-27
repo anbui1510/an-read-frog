@@ -57,6 +57,9 @@ export const lessonSchema = z.object({
   drill: z.string().optional(),
   /** Set on a lesson written from a book. Its facts are checked against these pages alone. */
   bookPages: z.array(bookPageSchema).min(1).optional(),
+  /** Set on a lesson that is only about talking with people. It gives no medical facts, so what is
+   * said in it is not checked against the lesson. */
+  isConversation: z.literal(true).optional(),
   /** The whole document. A lesson whose text changes loses everything that was made from it. */
   raw: z.string().min(1),
 })

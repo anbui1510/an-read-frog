@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { createBackup, importText } from "../backup.ts"
 import { db, getApiKey, getSettings, saveApiKey, saveSettings } from "../db.ts"
-import { BOOK_LESSON, DIALOGUE_LESSON, INTERLEAVED_LESSON } from "./fixtures/sample-lessons.ts"
+import {
+  BOOK_LESSON,
+  CONVERSATION_LESSON,
+  DIALOGUE_LESSON,
+  INTERLEAVED_LESSON,
+} from "./fixtures/sample-lessons.ts"
 
 beforeEach(async () => {
   await Promise.all(db.tables.map((table) => table.clear()))
@@ -150,6 +155,21 @@ it("keeps the book pages, under a version that older copies of the app refuse", 
   await Promise.all(db.tables.map((table) => table.clear()))
   await importText(JSON.stringify(backup))
   expect(await db.lessons.get(BOOK_LESSON.id)).toEqual(BOOK_LESSON)
+})
+
+it("keeps the mark of a conversation lesson, under a version of its own", async () => {
+  const pack = {
+    format: "doctor-english",
+    version: 3,
+    lessons: [CONVERSATION_LESSON, BOOK_LESSON],
+    practices: [{ ...PRACTICE, lessonId: CONVERSATION_LESSON.id }],
+  }
+  await importText(JSON.stringify(pack))
+  const backup = await createBackup()
+  expect(backup.version).toBe(3)
+  await Promise.all(db.tables.map((table) => table.clear()))
+  await importText(JSON.stringify(backup))
+  expect(await db.lessons.get(CONVERSATION_LESSON.id)).toEqual(CONVERSATION_LESSON)
 })
 
 it("still takes a backup made before there were drills", async () => {

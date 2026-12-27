@@ -16,7 +16,7 @@ import { computeTimingStats } from "../lib/audio/turn-timing.ts"
 import { db } from "../lib/db.ts"
 import { createTalkPlan } from "../lib/gemini/talk.ts"
 import { transcribeClips } from "../lib/gemini/transcribe.ts"
-import { lessonContent } from "../lib/lesson/content.ts"
+import { medicalSource } from "../lib/lesson/content.ts"
 import { countWords } from "../lib/lesson/text.ts"
 import { useDrill } from "../lib/use-drill.ts"
 import { useRequest } from "../lib/use-request.ts"
@@ -339,7 +339,7 @@ function rolePlayFromPlan(lesson: Lesson, plan: StoredTalkPlan): RolePlay {
     },
     phrases: plan.phrases,
     facts: [],
-    source: lessonContent(lesson),
+    source: medicalSource(lesson),
     lessonId: lesson.id,
   }
 }

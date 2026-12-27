@@ -27,6 +27,11 @@ export function lessonContent(lesson: Lesson): string {
   return blocks.filter(Boolean).join("\n")
 }
 
+/** What medical statements and numbers are checked against, or null where there is nothing to check. */
+export function medicalSource(lesson: Lesson): string | null {
+  return lesson.isConversation ? null : lessonContent(lesson)
+}
+
 export function findBookPage(quote: string, lesson: Lesson): BookPage | undefined {
   return lesson.bookPages?.find((page) => isQuoteInSource(quote, page.text))
 }

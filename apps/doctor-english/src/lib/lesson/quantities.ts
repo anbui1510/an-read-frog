@@ -69,9 +69,11 @@ export function extractQuantities(text: string): Quantity[] {
 
 /**
  * Numbers in `text` that the source never gives, such as a dose the model invented. A number with
- * a unit counts as given only with that unit: "20 mg" is not backed by "20 weeks".
+ * a unit counts as given only with that unit: "20 mg" is not backed by "20 weeks". Without a source
+ * there is nothing to go against.
  */
-export function findUnsupportedNumbers(text: string, source: string): string[] {
+export function findUnsupportedNumbers(text: string, source: string | null): string[] {
+  if (source === null) return []
   const known = extractQuantities(source)
   const unsupported = extractQuantities(text).filter(({ value, unit }) => {
     // "This one", "one more thing".

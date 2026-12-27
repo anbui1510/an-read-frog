@@ -11,16 +11,23 @@ import { ImportError, importText } from "../lib/backup.ts"
 import { db } from "../lib/db.ts"
 import { compareLessonIds, LESSON_GROUP_LABELS, LESSON_GROUPS } from "../lib/lesson/schema.ts"
 
-type Filter = LessonGroup | "book"
+type Filter = LessonGroup | "conversation" | "book"
 
 /** Coming back from a lesson lands on it, in the same part of a long list. */
 let lastOpenedId = ""
 let lastFilter: Filter | null = null
 
-const FILTER_LABELS: Record<Filter, string> = { ...LESSON_GROUP_LABELS, book: "Từ sách" }
+const FILTER_LABELS: Record<Filter, string> = {
+  ...LESSON_GROUP_LABELS,
+  conversation: "Giao tiếp",
+  book: "Từ sách",
+}
 
-const matches = (lesson: Lesson, filter: Filter) =>
-  filter === "book" ? lesson.bookPages !== undefined : lesson.group === filter
+function matches(lesson: Lesson, filter: Filter): boolean {
+  if (filter === "conversation") return lesson.isConversation === true
+  if (filter === "book") return lesson.bookPages !== undefined
+  return lesson.group === filter
+}
 
 export function LessonsScreen() {
   const { open } = useApp()
@@ -38,7 +45,7 @@ export function LessonsScreen() {
     if (isLoaded) document.getElementById(lastOpenedId)?.scrollIntoView({ block: "center" })
   }, [isLoaded])
   if (!data) return null
-  const filters = (["book", ...LESSON_GROUPS] as const).filter((name) =>
+  const filters = (["conversation", "book", ...LESSON_GROUPS] as const).filter((name) =>
     data.lessons.some((lesson) => matches(lesson, name)),
   )
   const filter = filters.find((name) => name === chosenFilter) ?? null
@@ -96,7 +103,7 @@ export function LessonsScreen() {
                   open({ name: "lesson", lessonId: lesson.id })
                 }}
               >
-                {!lesson.bookPages && (
+                {!lesson.bookPages && !lesson.isConversation && (
                   <span className="text-ink-soft w-14 shrink-0 pt-0.5 text-[0.9375rem] tabular-nums">
                     {formatLessonId(lesson.id)}
                   </span>

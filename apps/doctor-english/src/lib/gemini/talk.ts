@@ -1,7 +1,7 @@
 import type { GoogleGenAI } from "@google/genai"
 import type { SpeakingLevel } from "../lesson/practice.ts"
 import type { Lesson } from "../lesson/schema.ts"
-import { lessonContent } from "../lesson/content.ts"
+import { lessonContent, medicalSource } from "../lesson/content.ts"
 import { findUnsupportedNumbers } from "../lesson/quantities.ts"
 import { z } from "../zod.ts"
 import { generateJson, GeminiFormatError } from "./client.ts"
@@ -55,7 +55,7 @@ Use only medical information from the lesson. Never add a number, dose, finding 
 
 /** Leaves out every part with a number the lesson does not give. */
 export function checkTalkPlan(plan: TalkPlan, lesson: Lesson): TalkPlan {
-  const source = lessonContent(lesson)
+  const source = medicalSource(lesson)
   const isBacked = (text: string) => findUnsupportedNumbers(text, source).length === 0
   const points = plan.points.filter((point) => isBacked(point.en))
   if (points.length < FEWEST_POINTS) throw new GeminiFormatError()
