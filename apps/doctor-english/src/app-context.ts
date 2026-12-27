@@ -11,6 +11,9 @@ export type Route =
   | { name: "lesson"; lessonId: string }
   | { name: "shadow"; lessonId: string }
   | { name: "reflex"; rolePlay: RolePlay; sourceId: string }
+  | { name: "talk"; lessonId: string }
+  | { name: "review" }
+  | { name: "progress" }
   | { name: "mic-check" }
   | { name: "role-play"; rolePlay: RolePlay; minutes: number }
   | { name: "feedback"; sessionId: number }

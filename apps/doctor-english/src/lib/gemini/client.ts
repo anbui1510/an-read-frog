@@ -74,5 +74,11 @@ export function describeGeminiError(error: unknown): string {
   if (/failed to fetch|load failed|network|WebSocket error|Abnormal closure/i.test(text)) {
     return "Không nối được tới Gemini. Kiểm tra mạng rồi thử lại."
   }
-  return `Gemini báo lỗi: ${text.slice(0, 200)}`
+  return `Gemini báo lỗi: ${(readApiMessage(text) ?? text).slice(0, 200)}`
+}
+
+/** The SDK's error message is the whole JSON answer. Only one line of it is for people. */
+function readApiMessage(text: string): string | null {
+  const quoted = /"message":\s*("(?:[^"\\]|\\.)+")/.exec(text)?.[1]
+  return quoted === undefined ? null : (JSON.parse(quoted) as string)
 }

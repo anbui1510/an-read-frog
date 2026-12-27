@@ -1,7 +1,9 @@
 import type { MicFrame } from "../audio/audio-session.ts"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { slowDown } from "../audio/stretch.ts"
+import { recordTalk, type TalkProgress } from "../audio/talk-recorder.ts"
 import { recordTurn, type TurnOptions } from "../audio/turn-recorder.ts"
+import { listLongPauses } from "../audio/turn-timing.ts"
 
 const FRAME_MS = 40
 const QUIET = 0.002
@@ -91,6 +93,59 @@ describe("recordTurn", () => {
     dead.hear(QUIET, 400)
     await vi.advanceTimersByTimeAsync(6000)
     expect(await failure).toMatchObject({ code: "mic-busy" })
+  })
+})
+
+describe("recordTalk", () => {
+  function startTalk(maxMs: number) {
+    let send: ((frame: MicFrame) => void) | null = null
+    let isDone = false
+    const progress: TalkProgress[] = []
+    const result = recordTalk({
+      onFrame: (listener) => {
+        send = listener
+        return () => (send = null)
+      },
+      maxMs,
+      signal: new AbortController().signal,
+      isDone: () => isDone,
+      onProgress: (state) => progress.push(state),
+    })
+    let at = 5000
+    const hear = (level: number, ms: number) => {
+      for (const end = at + ms; at < end; at += FRAME_MS) {
+        send?.({ samples: new Float32Array(16 * FRAME_MS).fill(level), level, at })
+      }
+    }
+    return { result, hear, progress, stop: () => (isDone = true) }
+  }
+
+  it("keeps the whole talk and finds where it came to a stop", async () => {
+    const { result, hear, progress } = startTalk(12_000)
+    hear(QUIET, 1000)
+    hear(LOUD, 3000)
+    hear(QUIET, 1000)
+    hear(LOUD, 2000)
+    hear(QUIET, 2400)
+    expect(progress.at(-1)).toMatchObject({ quietMs: 2360, elapsedMs: 9360 })
+    hear(LOUD, 4000)
+    const talk = await result
+    expect(talk.durationMs).toBe(12_000)
+    expect(talk.pcm.length / 16).toBeCloseTo(12_000, -2)
+    expect(talk.segments).toEqual([
+      { who: "you", startMs: 1000, endMs: 4000 },
+      { who: "you", startMs: 5000, endMs: 7000 },
+      { who: "you", startMs: 9400, endMs: 12_000 },
+    ])
+    expect(listLongPauses(talk.segments)).toEqual([{ startMs: 7000, endMs: 9400 }])
+  })
+
+  it("ends early when the learner is done", async () => {
+    const { result, hear, stop } = startTalk(120_000)
+    hear(LOUD, 2000)
+    stop()
+    hear(QUIET, 1000)
+    expect((await result).segments).toEqual([{ who: "you", startMs: 0, endMs: 2000 }])
   })
 })
 

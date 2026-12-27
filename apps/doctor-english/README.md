@@ -1,6 +1,6 @@
 # Doctor English
 
-App luyện nói tiếng Anh y khoa cho bác sĩ, chạy trên iPhone như một app cài ở màn hình chính. Mỗi bài có ba bước: nghe và nói theo, phản xạ đếm giờ, rồi đóng vai với AI bằng giọng nói và xem nhận xét.
+App luyện nói tiếng Anh y khoa cho bác sĩ, chạy trên iPhone như một app cài ở màn hình chính. Mỗi bài có bốn bước: nghe và nói theo, phản xạ đếm giờ, đóng vai với AI bằng giọng nói, rồi nói một mình 2 phút.
 
 App không có server. API key, bài học và các cuộc nói chuyện nằm trong máy của bạn; app chỉ gửi lời nói và nội dung bài tới Google Gemini.
 
@@ -19,6 +19,9 @@ App không có server. API key, bài học và các cuộc nói chuyện nằm t
 - **Nghe và nói theo:** app đọc một câu, bạn nói lại, app phát lại giọng bạn cạnh câu mẫu. Cuối lượt, Gemini chép lại lời bạn mà không được cho biết câu mẫu; code so hai bên và gạch chân từ không nghe ra.
 - **Phản xạ:** nghe 8 câu không có chữ, bắt đầu trả lời trong 5 giây. Kịp từ 6 câu thì lượt sau ngắn đi nửa giây, ngắn nhất 3 giây; kịp dưới 4 câu thì dài ra nửa giây. Làm được với cả các tình huống Nói nhanh, không cần bài học.
 - **Đóng vai:** nói chuyện trực tiếp với AI rồi xem nhận xét.
+- **Nói 2 phút:** Gemini viết lại đề của bài thành dàn ý vừa mức của bạn. Bạn có 30 giây chuẩn bị, rồi nói liền 2 phút. App đo những chỗ bạn ngừng từ 2 giây.
+- **Ôn tập:** câu nên thuộc của bài đã luyện và câu bạn từng nói sai tự thành thẻ. Bạn nói to câu tiếng Anh rồi tự chấm; thư viện [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) tính ngày ôn lại. Mỗi ngày tối đa 20 thẻ, trong đó 8 thẻ mới.
+- **Tiến bộ:** biểu đồ thời gian chờ trước khi trả lời, tốc độ nói và số phút nói mỗi tuần, hiện ra từ lượt luyện thứ ba.
 
 Mỗi câu app đọc chỉ xin Gemini một lần rồi lưu trong máy, tối đa khoảng 100 MB. Khi Gemini hết lượt đọc, app dùng giọng của iPhone; nếu cũng không được thì hiện chữ.
 
@@ -26,7 +29,7 @@ Mỗi câu app đọc chỉ xin Gemini một lần rồi lưu trong máy, tối 
 
 - Bài gốc là nguồn duy nhất. Mỗi ý y khoa đưa vào phần đóng vai phải kèm một câu chép nguyên văn từ bài. Code kiểm tra câu đó có thật trong bài và có đủ các con số; ý nào không khớp thì bị bỏ.
 - Số có đơn vị phải khớp cả đơn vị: "20 mg" không được chấp nhận chỉ vì bài có "20 tuần".
-- Câu hỏi phản xạ, câu gợi ý và câu để nói theo cũng qua phép kiểm tra số này; câu có số lạ bị bỏ.
+- Câu hỏi phản xạ, câu gợi ý, dàn ý, thẻ ôn và câu để nói theo cũng qua phép kiểm tra số này; câu có số lạ bị bỏ.
 - Sau khi nói, app chỉ ra những số mà bạn hoặc AI đã nói nhưng bài không có.
 - Các phép kiểm tra này chỉ so với bài học. Bài sai thì app không biết, và Gemini vẫn có thể nói sai những điều không phải con số.
 

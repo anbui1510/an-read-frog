@@ -3,15 +3,19 @@ import type { Feedback } from "./gemini/feedback.ts"
 import type { GeminiModels } from "./gemini/models.ts"
 import type { ReflexPrompt } from "./gemini/reflex.ts"
 import type { TranscriptTurn } from "./gemini/role-play-prompt.ts"
+import type { TalkPlan } from "./gemini/talk.ts"
 import type { Practice, RolePlay } from "./lesson/practice.ts"
 import type { Lesson } from "./lesson/schema.ts"
 import type { ReflexResult } from "./practice/reflex-pace.ts"
 import type { Settings } from "./settings.ts"
 import { Dexie, type EntityTable, type Table } from "dexie"
+import { collectCards, type ReviewCard } from "./practice/review.ts"
 import { DEFAULT_SETTINGS, settingsSchema } from "./settings.ts"
 
+/** Something said and then looked at: a role-play, or a talk given alone. */
 export interface SessionRecord {
   id: number
+  kind?: "talk"
   startedAt: number
   durationMs: number
   rolePlay: RolePlay
@@ -30,7 +34,13 @@ export interface ReflexSet {
   prompts: ReflexPrompt[]
 }
 
-/** One round of a drill. Role-plays are kept as sessions. */
+export interface StoredTalkPlan extends TalkPlan {
+  lessonId: string
+  level: Settings["level"]
+  createdAt: number
+}
+
+/** One round of a drill. Role-plays and talks are kept as sessions. */
 export interface AttemptRecord {
   id: number
   kind: "shadow" | "reflex"
@@ -63,6 +73,8 @@ export const db = new Dexie("doctor-english") as Dexie & {
   reflexSets: Table<ReflexSet, [string, string]>
   attempts: EntityTable<AttemptRecord, "id">
   clips: EntityTable<ClipRecord, "key">
+  talkPlans: Table<StoredTalkPlan, [string, string]>
+  cards: EntityTable<ReviewCard, "id">
   values: EntityTable<StoredValue, "key">
 }
 
@@ -76,6 +88,10 @@ db.version(2).stores({
   reflexSets: "[sourceId+level]",
   attempts: "++id, sourceId, startedAt",
   clips: "key, [usedAt+bytes]",
+})
+db.version(3).stores({
+  talkPlans: "[lessonId+level]",
+  cards: "id, lessonId",
 })
 
 export async function getSettings(): Promise<Settings> {
@@ -108,8 +124,10 @@ export async function saveModels(models: GeminiModels): Promise<void> {
   await db.values.put({ key: "models", value: models })
 }
 
+const MADE_FROM_LESSONS = [db.practices, db.reflexSets, db.talkPlans, db.cards]
+
 export async function saveLessons(lessons: Lesson[]): Promise<void> {
-  await db.transaction("rw", db.lessons, db.practices, db.reflexSets, async () => {
+  await db.transaction("rw", [db.lessons, ...MADE_FROM_LESSONS], async () => {
     for (const lesson of lessons) {
       const previous = await db.lessons.get(lesson.id)
       if (previous && previous.raw !== lesson.raw) await deleteMadeFrom(lesson.id)
@@ -119,7 +137,7 @@ export async function saveLessons(lessons: Lesson[]): Promise<void> {
 }
 
 export async function deleteLesson(lessonId: string): Promise<void> {
-  await db.transaction("rw", db.lessons, db.practices, db.reflexSets, async () => {
+  await db.transaction("rw", [db.lessons, ...MADE_FROM_LESSONS], async () => {
     await db.lessons.delete(lessonId)
     await deleteMadeFrom(lessonId)
   })
@@ -139,4 +157,33 @@ async function deleteMadeFrom(lessonId: string) {
     .where("[sourceId+level]")
     .between(...range)
     .delete()
+  await db.talkPlans
+    .where("[lessonId+level]")
+    .between(...range)
+    .delete()
+  await db.cards.where("lessonId").equals(lessonId).delete()
+}
+
+/** Makes a card for every sentence worth keeping that has none yet. */
+export async function addNewCards(): Promise<void> {
+  await db.transaction(
+    "rw",
+    [db.lessons, db.practices, db.sessions, db.attempts, db.cards],
+    async () => {
+      const sessions = await db.sessions.toArray()
+      const practisedIds = new Set([
+        ...((await db.attempts.orderBy("sourceId").uniqueKeys()) as string[]),
+        ...sessions.flatMap(({ rolePlay }) => rolePlay.lessonId ?? []),
+      ])
+      const cards = collectCards({
+        sessions,
+        practices: await db.practices.toArray(),
+        lessons: await db.lessons.toArray(),
+        practisedIds,
+        now: Date.now(),
+      })
+      const known = new Set(await db.cards.toCollection().primaryKeys())
+      await db.cards.bulkAdd(cards.filter((card) => !known.has(card.id)))
+    },
+  )
 }

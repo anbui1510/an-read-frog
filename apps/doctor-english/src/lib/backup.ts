@@ -1,8 +1,10 @@
-import type { AttemptRecord, ReflexSet, SessionRecord } from "./db.ts"
+import type { AttemptRecord, ReflexSet, SessionRecord, StoredTalkPlan } from "./db.ts"
 import type { Practice } from "./lesson/practice.ts"
 import type { Lesson } from "./lesson/schema.ts"
+import type { ReviewCard } from "./practice/review.ts"
 import { db, getSettings, saveLessons, saveSettings } from "./db.ts"
 import { reflexPromptSchema } from "./gemini/reflex.ts"
+import { talkPlanSchema } from "./gemini/talk.ts"
 import { parseLesson } from "./lesson/parse-lesson.ts"
 import { practiceSchema, SPEAKING_LEVELS } from "./lesson/practice.ts"
 import { lessonSchema } from "./lesson/schema.ts"
@@ -58,6 +60,31 @@ const backupSchema = z.object({
       }),
     )
     .default([]),
+  talkPlans: z
+    .array(
+      talkPlanSchema.extend({
+        lessonId: z.string(),
+        level: z.enum(SPEAKING_LEVELS),
+        createdAt: z.number(),
+        // Points with a stray number were taken out, so there can be fewer than were asked for.
+        points: z.array(z.object({ en: z.string(), vi: z.string() })),
+        phrases: z.array(z.object({ en: z.string(), vi: z.string() })),
+      }),
+    )
+    .default([]),
+  // Written by this app, like the sessions. `memory` belongs to the scheduler.
+  cards: z
+    .array(
+      z.looseObject({
+        id: z.string(),
+        en: z.string(),
+        addedAt: z.number(),
+        dueAt: z.number(),
+        firstSeenAt: z.number().nullable(),
+        lastSeenAt: z.number().nullable(),
+      }),
+    )
+    .default([]),
   // Checked together with the current settings, since the schema would fill in the ones left out.
   settings: z.record(z.string(), z.unknown()).optional(),
 })
@@ -70,6 +97,8 @@ export interface Backup {
   sessions: Omit<SessionRecord, "id">[]
   reflexSets: ReflexSet[]
   attempts: Omit<AttemptRecord, "id">[]
+  talkPlans: StoredTalkPlan[]
+  cards: ReviewCard[]
   settings: Settings
 }
 
@@ -86,6 +115,8 @@ export async function createBackup(): Promise<Backup> {
     sessions: (await db.sessions.toArray()).map(withoutId),
     reflexSets: await db.reflexSets.toArray(),
     attempts: (await db.attempts.toArray()).map(withoutId),
+    talkPlans: await db.talkPlans.toArray(),
+    cards: await db.cards.toArray(),
     settings: await getSettings(),
   }
 }
@@ -134,6 +165,16 @@ async function importBackup(json: string): Promise<ImportResult> {
   const sessions = backup.sessions.filter(isNew)
   await db.sessions.bulkAdd(sessions as unknown as SessionRecord[])
   await db.attempts.bulkAdd(backup.attempts.filter(await rowsNotIn(db.attempts)))
+  await db.talkPlans.bulkPut(backup.talkPlans)
+  // Of two copies of a card, the one reviewed last knows more.
+  const lastSeen = new Map(
+    (await db.cards.toArray()).map((card) => [card.id, card.lastSeenAt ?? 0]),
+  )
+  await db.cards.bulkPut(
+    backup.cards.filter(
+      (card) => (card.lastSeenAt ?? 0) >= (lastSeen.get(card.id) ?? 0),
+    ) as unknown as ReviewCard[],
+  )
   await saveSettings(settings)
   return { lessons: backup.lessons.length, sessions: sessions.length }
 }

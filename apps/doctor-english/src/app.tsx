@@ -13,10 +13,13 @@ import { InstallGuide, shouldShowInstallGuide } from "./screens/install-guide.ts
 import { LessonScreen } from "./screens/lesson.tsx"
 import { LessonsScreen } from "./screens/lessons.tsx"
 import { MicCheckScreen } from "./screens/mic-check.tsx"
+import { ProgressScreen } from "./screens/progress.tsx"
 import { ReflexScreen } from "./screens/reflex.tsx"
+import { ReviewScreen } from "./screens/review.tsx"
 import { RolePlayScreen } from "./screens/role-play.tsx"
 import { SettingsScreen } from "./screens/settings.tsx"
 import { ShadowScreen } from "./screens/shadow.tsx"
+import { TalkScreen } from "./screens/talk.tsx"
 import { TodayScreen } from "./screens/today.tsx"
 
 const TABS = [
@@ -135,6 +138,12 @@ function Screen({ route }: { route: Route }) {
       return <ShadowScreen lessonId={route.lessonId} />
     case "reflex":
       return <ReflexScreen rolePlay={route.rolePlay} sourceId={route.sourceId} />
+    case "talk":
+      return <TalkScreen lessonId={route.lessonId} />
+    case "review":
+      return <ReviewScreen />
+    case "progress":
+      return <ProgressScreen />
     case "mic-check":
       return <MicCheckScreen />
     case "role-play":

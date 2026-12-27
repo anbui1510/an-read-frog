@@ -99,6 +99,39 @@ it("restores a backup without doubling conversations, and never writes the key i
   expect(await getApiKey()).toBe("")
 })
 
+it("brings back cards and talk plans, keeping the copy of a card that was reviewed last", async () => {
+  const card = {
+    en: "He is fine.",
+    vi: "Bé ổn.",
+    said: null,
+    whyVi: null,
+    lessonId: null,
+    addedAt: 1,
+    firstSeenAt: 5,
+    lastSeenAt: 5,
+    dueAt: 9,
+    memory: null,
+    isHidden: false,
+  }
+  const plan = { taskVi: "", points: [{ en: "a", vi: "a" }], phrases: [] }
+  await db.cards.bulkPut([
+    { ...card, id: "a" },
+    { ...card, id: "b" },
+  ])
+  await db.talkPlans.put({ ...plan, lessonId: "W20_D2", level: "A2", createdAt: 1 })
+  const json = JSON.stringify(await createBackup())
+
+  await db.cards.update("a", { lastSeenAt: 20 })
+  await db.cards.delete("b")
+  await db.talkPlans.clear()
+  await importText(json)
+  expect(await db.cards.toArray()).toEqual([
+    { ...card, id: "a", lastSeenAt: 20 },
+    { ...card, id: "b" },
+  ])
+  expect(await db.talkPlans.count()).toBe(1)
+})
+
 it("still takes a backup made before there were drills", async () => {
   const old = {
     format: "doctor-english",
@@ -107,4 +140,5 @@ it("still takes a backup made before there were drills", async () => {
   }
   expect(await importText(JSON.stringify(old))).toEqual({ lessons: 0, sessions: 1 })
   expect(await db.attempts.count()).toBe(0)
+  expect(await db.cards.count()).toBe(0)
 })

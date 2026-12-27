@@ -25,11 +25,33 @@ it("keeps what version 1 of the app has stored", async () => {
   old.close()
 
   await db.open()
-  expect(db.verno).toBe(2)
+  expect(db.verno).toBe(3)
   expect(await db.values.get("api-key")).toMatchObject({ value: "secret" })
   expect(await db.lessons.count()).toBe(1)
   expect(await db.sessions.where("rolePlay.lessonId").equals("W1_D1").count()).toBe(1)
   expect(await db.attempts.count()).toBe(0)
+})
+
+it("keeps the drills stored by version 2", async () => {
+  db.close()
+  await Dexie.delete("doctor-english")
+  const old = new Dexie("doctor-english")
+  old.version(2).stores({
+    lessons: "id",
+    practices: "[lessonId+level]",
+    sessions: "++id, startedAt, rolePlay.lessonId",
+    values: "key",
+    reflexSets: "[sourceId+level]",
+    attempts: "++id, sourceId, startedAt",
+    clips: "key, [usedAt+bytes]",
+  })
+  await old.table("attempts").add({ kind: "shadow", sourceId: "W1_D1", startedAt: 5 })
+  old.close()
+
+  await db.open()
+  expect(await db.attempts.toArray()).toMatchObject([{ sourceId: "W1_D1" }])
+  expect(await db.cards.count()).toBe(0)
+  expect(await db.talkPlans.count()).toBe(0)
 })
 
 describe("lines read aloud", () => {

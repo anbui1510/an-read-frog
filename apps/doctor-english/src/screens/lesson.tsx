@@ -30,7 +30,7 @@ export function LessonScreen({ lessonId }: { lessonId: string }) {
       lesson: await db.lessons.get(lessonId),
       practice: await db.practices.get([lessonId, level]),
       attempts: await db.attempts.where("sourceId").equals(lessonId).toArray(),
-      sessions: await db.sessions.where("rolePlay.lessonId").equals(lessonId).count(),
+      sessions: await db.sessions.where("rolePlay.lessonId").equals(lessonId).toArray(),
     }),
     [lessonId, level],
   )
@@ -86,13 +86,19 @@ export function LessonScreen({ lessonId }: { lessonId: string }) {
         {
           label: `Đóng vai ${settings.minutes} phút`,
           note: "Nói chuyện thật với AI",
-          done: sessions > 0,
+          done: sessions.some((session) => session.kind !== "talk"),
           onClick: () =>
             open({
               name: "role-play",
               rolePlay: rolePlayFromPractice(lesson, practice),
               minutes: settings.minutes,
             }),
+        },
+        {
+          label: "Nói 2 phút",
+          note: "Nói liền một mạch theo dàn ý",
+          done: sessions.some((session) => session.kind === "talk"),
+          onClick: () => open({ name: "talk", lessonId }),
         },
       ]
     : []

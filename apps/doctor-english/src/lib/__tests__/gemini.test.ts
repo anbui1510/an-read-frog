@@ -149,4 +149,10 @@ it("says what to do about an error", () => {
   ).toContain("API key")
   expect(describeGeminiError(Object.assign(new Error("x"), { status: 429 }))).toContain("hết lượt")
   expect(describeGeminiError(new TypeError("Load failed"))).toContain("mạng")
+  const answer = {
+    error: { code: 400, message: 'Clip is too "long".', status: "INVALID_ARGUMENT" },
+  }
+  expect(describeGeminiError(new Error(JSON.stringify(answer)))).toBe(
+    'Gemini báo lỗi: Clip is too "long".',
+  )
 })
