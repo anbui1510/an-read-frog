@@ -1,25 +1,26 @@
 import type { ReactNode } from "react"
 import { IconChevronLeft } from "@tabler/icons-react"
 import { cn } from "cn"
-import { useEffect } from "react"
-import { useApp } from "../app-context.ts"
+import { use, useEffect } from "react"
+import { AppContext } from "../app-context.ts"
 import { Button } from "./button.tsx"
 
+/** Any screen opened from another one gets a way back here, so none can be a dead end. */
 export function Page({
   title,
-  onBack,
   action,
   footer,
   children,
 }: {
   /** Left out where the page opens with its own heading. */
   title?: string
-  onBack?: () => void
   action?: ReactNode
   /** Stays at the bottom of the screen, within reach of a thumb. */
   footer?: ReactNode
   children: ReactNode
 }) {
+  // The install guide comes before there is any navigation.
+  const goBack = use(AppContext)?.goBack
   useEffect(() => {
     // Not returned: newer browsers give back a promise, which React would call as a cleanup.
     window.scrollTo(0, 0)
@@ -27,10 +28,10 @@ export function Page({
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col">
       <header className="safe-top bg-ground sticky top-0 z-10 px-5">
-        {(onBack || action) && (
+        {(goBack || action) && (
           <div className="-mx-3 flex min-h-11 items-center justify-between">
-            {onBack ? (
-              <Button variant="plain" size="medium" className="px-2" onClick={onBack}>
+            {goBack ? (
+              <Button variant="plain" size="medium" className="px-2" onClick={goBack}>
                 <IconChevronLeft aria-hidden />
                 Quay lại
               </Button>
@@ -115,9 +116,4 @@ export function SpokenLine({
       {action}
     </div>
   )
-}
-
-export function BackButtonPage(props: Omit<Parameters<typeof Page>[0], "onBack">) {
-  const { goBack } = useApp()
-  return <Page {...props} onBack={goBack} />
 }

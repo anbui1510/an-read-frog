@@ -17,7 +17,7 @@ import { countWords } from "../lib/lesson/text.ts"
 import { useWakeLock } from "../lib/use-wake-lock.ts"
 
 export function RolePlayScreen({ rolePlay, minutes }: { rolePlay: RolePlay; minutes: number }) {
-  const { settings, chosenModels, getClient, goBack, replace, open } = useApp()
+  const { settings, chosenModels, getClient, replace, open } = useApp()
   const [conversation, setConversation] = useState<LiveConversation | null>(null)
   const [isOpening, setIsOpening] = useState(false)
   const [error, setError] = useState<unknown>(null)
@@ -89,7 +89,6 @@ export function RolePlayScreen({ rolePlay, minutes }: { rolePlay: RolePlay; minu
   const { scenario } = rolePlay
   return (
     <Page
-      onBack={goBack}
       footer={
         chosenModels ? (
           <Button className="w-full" disabled={isOpening} onClick={() => void start()}>

@@ -52,9 +52,10 @@ export function App() {
     (next: Route) => setHistory((routes) => [...routes.slice(0, -1), next]),
     [],
   )
-  const goBack = useCallback(
-    () => setHistory((routes) => (routes.length > 1 ? routes.slice(0, -1) : routes)),
-    [],
+  const canGoBack = history.length > 1
+  const goBack = useMemo(
+    () => (canGoBack ? () => setHistory((routes) => routes.slice(0, -1)) : null),
+    [canGoBack],
   )
   const goHome = useCallback(() => setHistory([{ name: "today" }]), [])
 
@@ -82,7 +83,7 @@ export function App() {
   if (!app) return null
   if (showGuide) return <InstallGuide onSkip={() => setShowGuide(false)} />
 
-  const activeTab = history.length === 1 ? TABS.find((tab) => tab.name === route.name) : undefined
+  const activeTab = TABS.find((tab) => tab.name === route.name)
   return (
     <AppContext value={app}>
       <Screen key={history.length} route={route} />

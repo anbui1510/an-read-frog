@@ -5,7 +5,7 @@ import { useLiveQuery } from "dexie-react-hooks"
 import { useEffect, useRef, useState } from "react"
 import { useApp } from "../app-context.ts"
 import { Button } from "../components/button.tsx"
-import { BackButtonPage, Notice, Page } from "../components/layout.tsx"
+import { Notice, Page } from "../components/layout.tsx"
 import { Sheet } from "../components/sheet.tsx"
 import { ImportError, importText } from "../lib/backup.ts"
 import { db } from "../lib/db.ts"
@@ -197,10 +197,10 @@ function ImportSheet({ open, onClose }: { open: boolean; onClose: () => void }) 
 
 export function MissingLesson() {
   return (
-    <BackButtonPage title="Không thấy bài này">
+    <Page title="Không thấy bài này">
       <p className="text-ink-soft leading-relaxed">
         Bài đã bị xóa khỏi máy. Nhập lại trong mục Bài học.
       </p>
-    </BackButtonPage>
+    </Page>
   )
 }

@@ -23,7 +23,8 @@ export interface AppContextValue {
   open: (route: Route) => void
   /** Swaps the current screen, so going back skips it. */
   replace: (route: Route) => void
-  goBack: () => void
+  /** Null on the first screen, where there is nothing to go back to. */
+  goBack: (() => void) | null
   goHome: () => void
 }
 
