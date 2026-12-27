@@ -6,7 +6,9 @@ import { useEffect, useRef, useState } from "react"
 import { useApp } from "../app-context.ts"
 import { Button } from "../components/button.tsx"
 import { Notice, Page, Section, SpokenLine } from "../components/layout.tsx"
+import { Segments } from "../components/segments.tsx"
 import { SpeakButton } from "../components/speak-button.tsx"
+import { type Step, StepList } from "../components/step-list.tsx"
 import { db } from "../lib/db.ts"
 import { describeGeminiError } from "../lib/gemini/client.ts"
 import { createPractice } from "../lib/gemini/practice.ts"
@@ -27,13 +29,15 @@ export function LessonScreen({ lessonId }: { lessonId: string }) {
     async () => ({
       lesson: await db.lessons.get(lessonId),
       practice: await db.practices.get([lessonId, level]),
+      attempts: await db.attempts.where("sourceId").equals(lessonId).toArray(),
+      sessions: await db.sessions.where("rolePlay.lessonId").equals(lessonId).count(),
     }),
     [lessonId, level],
   )
   useEffect(() => () => request.current?.abort(), [])
 
   if (!data) return null
-  const { lesson, practice } = data
+  const { lesson, practice, attempts, sessions } = data
   if (!lesson) return <MissingLesson />
 
   const create = async () => {
@@ -60,23 +64,48 @@ export function LessonScreen({ lessonId }: { lessonId: string }) {
     }
   }
 
-  const start = () => {
-    if (!practice) return
-    open({
-      name: "role-play",
-      rolePlay: rolePlayFromPractice(lesson, practice),
-      minutes: settings.minutes,
-    })
-  }
+  const steps: Step[] = practice
+    ? [
+        {
+          label: "Nghe và nói theo",
+          note: "Quen miệng với câu của bạn trong bài",
+          done: attempts.some((attempt) => attempt.kind === "shadow"),
+          onClick: () => open({ name: "shadow", lessonId }),
+        },
+        {
+          label: "Phản xạ",
+          note: "Trả lời ngay 8 câu bất kỳ",
+          done: attempts.some((attempt) => attempt.kind === "reflex"),
+          onClick: () =>
+            open({
+              name: "reflex",
+              rolePlay: rolePlayFromPractice(lesson, practice),
+              sourceId: lessonId,
+            }),
+        },
+        {
+          label: `Đóng vai ${settings.minutes} phút`,
+          note: "Nói chuyện thật với AI",
+          done: sessions > 0,
+          onClick: () =>
+            open({
+              name: "role-play",
+              rolePlay: rolePlayFromPractice(lesson, practice),
+              minutes: settings.minutes,
+            }),
+        },
+      ]
+    : []
+  const nextStep = steps.find((step) => !step.done) ?? steps.at(-1)
 
   return (
     <Page
       footer={
-        practice ? (
-          <Button className="w-full" onClick={start}>
-            Đóng vai {settings.minutes} phút
+        nextStep && (
+          <Button className="w-full" onClick={nextStep.onClick}>
+            {nextStep.label}
           </Button>
-        ) : undefined
+        )
       }
     >
       <h1 lang="en" className="font-spoken text-[1.75rem] leading-[1.15] font-bold">
@@ -84,22 +113,22 @@ export function LessonScreen({ lessonId }: { lessonId: string }) {
       </h1>
       {lesson.titleVi && <p className="text-ink-soft mt-2 leading-relaxed">{lesson.titleVi}</p>}
 
-      <div role="group" aria-label="Phiên bản bài học" className="bg-wash mt-5 flex rounded-xl p-1">
-        {(["spoken", "original"] as const).map((name) => (
-          <button
-            key={name}
-            type="button"
-            aria-pressed={version === name}
-            className={cn(
-              "min-h-10 flex-1 rounded-lg text-[0.9375rem]",
-              version === name ? "bg-raised font-semibold shadow-xs" : "text-ink-soft",
-            )}
-            onClick={() => setVersion(name)}
-          >
-            {name === "spoken" ? `Bản nói ${level}` : "Bản gốc"}
-          </button>
-        ))}
-      </div>
+      {steps.length > 0 && (
+        <div className="mt-5">
+          <StepList steps={steps} />
+        </div>
+      )}
+
+      <Segments
+        label="Phiên bản bài học"
+        className="mt-6"
+        options={[
+          { value: "spoken", label: `Bản nói ${level}` },
+          { value: "original", label: "Bản gốc" },
+        ]}
+        value={version}
+        onChange={setVersion}
+      />
 
       {version === "original" ? (
         <OriginalLesson lesson={lesson} />

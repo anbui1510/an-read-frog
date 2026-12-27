@@ -1,7 +1,8 @@
-import type { SessionRecord } from "./db.ts"
+import type { AttemptRecord, ReflexSet, SessionRecord } from "./db.ts"
 import type { Practice } from "./lesson/practice.ts"
 import type { Lesson } from "./lesson/schema.ts"
 import { db, getSettings, saveLessons, saveSettings } from "./db.ts"
+import { reflexPromptSchema } from "./gemini/reflex.ts"
 import { parseLesson } from "./lesson/parse-lesson.ts"
 import { practiceSchema, SPEAKING_LEVELS } from "./lesson/practice.ts"
 import { lessonSchema } from "./lesson/schema.ts"
@@ -34,6 +35,29 @@ const backupSchema = z.object({
       }),
     )
     .default([]),
+  reflexSets: z
+    .array(
+      z.object({
+        sourceId: z.string(),
+        level: z.enum(SPEAKING_LEVELS),
+        createdAt: z.number(),
+        prompts: z.array(reflexPromptSchema),
+      }),
+    )
+    .default([]),
+  attempts: z
+    .array(
+      z.object({
+        kind: z.enum(["shadow", "reflex"]),
+        sourceId: z.string(),
+        startedAt: z.number(),
+        durationMs: z.number(),
+        speakingMs: z.number(),
+        medianDelayMs: z.number().nullable(),
+        reflex: z.object({ limitMs: z.number(), inTime: z.number(), total: z.number() }).optional(),
+      }),
+    )
+    .default([]),
   // Checked together with the current settings, since the schema would fill in the ones left out.
   settings: z.record(z.string(), z.unknown()).optional(),
 })
@@ -44,22 +68,31 @@ export interface Backup {
   lessons: Lesson[]
   practices: Practice[]
   sessions: Omit<SessionRecord, "id">[]
+  reflexSets: ReflexSet[]
+  attempts: Omit<AttemptRecord, "id">[]
   settings: Settings
 }
 
-/** Everything but the API key, so the file can sit in iCloud or Drive. */
+/**
+ * Everything but the API key, so the file can sit in iCloud or Drive. Lines read aloud are left
+ * out for their size; they can be fetched again.
+ */
 export async function createBackup(): Promise<Backup> {
   return {
     format: FORMAT,
     version: 1,
     lessons: await db.lessons.toArray(),
     practices: await db.practices.toArray(),
-    sessions: (await db.sessions.toArray()).map((record) => {
-      const { id: _, ...session } = record
-      return session
-    }),
+    sessions: (await db.sessions.toArray()).map(withoutId),
+    reflexSets: await db.reflexSets.toArray(),
+    attempts: (await db.attempts.toArray()).map(withoutId),
     settings: await getSettings(),
   }
+}
+
+function withoutId<Row extends { id: number }>(row: Row): Omit<Row, "id"> {
+  const { id: _, ...rest } = row
+  return rest
 }
 
 export class ImportError extends Error {
@@ -95,12 +128,20 @@ async function importBackup(json: string): Promise<ImportResult> {
   }
   await saveLessons(backup.lessons)
   await db.practices.bulkPut(backup.practices)
+  await db.reflexSets.bulkPut(backup.reflexSets)
 
-  const known = new Set((await db.sessions.toArray()).map((session) => session.startedAt))
-  const sessions = backup.sessions.filter((session) => !known.has(session.startedAt))
+  const isNew = await rowsNotIn(db.sessions)
+  const sessions = backup.sessions.filter(isNew)
   await db.sessions.bulkAdd(sessions as unknown as SessionRecord[])
+  await db.attempts.bulkAdd(backup.attempts.filter(await rowsNotIn(db.attempts)))
   await saveSettings(settings)
   return { lessons: backup.lessons.length, sessions: sessions.length }
+}
+
+/** Ids differ from one phone to the next; the moment something started does not. */
+async function rowsNotIn(table: typeof db.sessions | typeof db.attempts) {
+  const known = new Set(await table.orderBy("startedAt").keys())
+  return (row: { startedAt: number }) => !known.has(row.startedAt)
 }
 
 async function importOneLesson(text: string): Promise<ImportResult> {
