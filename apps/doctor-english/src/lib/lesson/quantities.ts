@@ -23,7 +23,7 @@ const UNIT_NAMES: Record<string, string[]> = {
   l: ["l", "litre", "litres", "liter", "liters", "lít"],
   mm: ["mm", "millimetre", "millimetres", "millimeter", "millimeters"],
   cm: ["cm", "centimetre", "centimetres", "centimeter", "centimeters"],
-  mmhg: ["mmhg", "millimetres of mercury", "millimeters of mercury"],
+  mmhg: ["mmhg", "mm hg", "millimetres of mercury", "millimeters of mercury"],
   mmol: ["mmol", "millimole", "millimoles"],
   atm: ["atm", "atmosphere", "atmospheres"],
   iu: ["iu", "ui", "unit", "units", "đơn vị"],
