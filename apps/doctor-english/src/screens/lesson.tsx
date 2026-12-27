@@ -1,5 +1,5 @@
 import type { Practice } from "../lib/lesson/practice.ts"
-import type { Lesson } from "../lib/lesson/schema.ts"
+import type { BookPage, Lesson } from "../lib/lesson/schema.ts"
 import { cn } from "cn"
 import { useLiveQuery } from "dexie-react-hooks"
 import { useEffect, useRef, useState } from "react"
@@ -7,12 +7,13 @@ import { useApp } from "../app-context.ts"
 import { Button } from "../components/button.tsx"
 import { Notice, Page, Section, SpokenLine } from "../components/layout.tsx"
 import { Segments } from "../components/segments.tsx"
+import { SourceQuote } from "../components/source-quote.tsx"
 import { SpeakButton } from "../components/speak-button.tsx"
 import { type Step, StepList } from "../components/step-list.tsx"
 import { db } from "../lib/db.ts"
 import { describeGeminiError } from "../lib/gemini/client.ts"
 import { createPractice } from "../lib/gemini/practice.ts"
-import { lessonContent } from "../lib/lesson/content.ts"
+import { citePage, findBookPage, lessonContent } from "../lib/lesson/content.ts"
 import { rolePlayFromPractice } from "../lib/lesson/practice.ts"
 import { findUnsupportedNumbers } from "../lib/lesson/quantities.ts"
 import { useSpeakLine } from "../lib/use-speak-line.ts"
@@ -130,14 +131,18 @@ export function LessonScreen({ lessonId }: { lessonId: string }) {
         className="mt-6"
         options={[
           { value: "spoken", label: `Bản nói ${level}` },
-          { value: "original", label: "Bản gốc" },
+          { value: "original", label: lesson.bookPages ? "Trang sách" : "Bản gốc" },
         ]}
         value={version}
         onChange={setVersion}
       />
 
       {version === "original" ? (
-        <OriginalLesson lesson={lesson} />
+        lesson.bookPages ? (
+          <BookPages pages={lesson.bookPages} />
+        ) : (
+          <OriginalLesson lesson={lesson} />
+        )
       ) : practice ? (
         <SpokenLesson
           lesson={lesson}
@@ -150,9 +155,10 @@ export function LessonScreen({ lessonId }: { lessonId: string }) {
         <div className="mt-6 space-y-5">
           {lesson.situation && <p className="leading-relaxed">{lesson.situation}</p>}
           <p className="text-ink-soft leading-relaxed">
-            Bài gốc viết ở mức C1. App sẽ nhờ Gemini viết lại thành hội thoại câu ngắn mức {level},
-            giữ nguyên thuật ngữ, và chỉ dùng những ý y khoa có câu gốc trong bài. Làm một lần rồi
-            lưu trong máy.
+            {lesson.bookPages
+              ? `Bài này chưa có bản nói mức ${level}. App sẽ nhờ Gemini viết hội thoại từ trang sách của bài, `
+              : `Bài gốc viết ở mức C1. App sẽ nhờ Gemini viết lại thành hội thoại câu ngắn mức ${level}, giữ nguyên thuật ngữ, `}
+            và chỉ dùng những ý y khoa có câu gốc trong bài. Làm một lần rồi lưu trong máy.
           </p>
           {error && <Notice tone="problem">{error}</Notice>}
           {chosenModels ? (
@@ -242,22 +248,20 @@ function SpokenLesson({
         }
       >
         <ul className="space-y-4">
-          {practice.facts.map((fact) => (
-            <li key={fact.claim}>
-              <SpokenLine en={fact.claim} vi={fact.claimVi} />
-              <details className="mt-1">
-                <summary className="text-partner min-h-8 cursor-pointer text-[0.9375rem]">
-                  Câu gốc
-                </summary>
-                <blockquote
-                  lang="en"
-                  className="border-rule font-spoken mt-1 border-l-2 pl-3 leading-relaxed"
-                >
-                  {fact.quote}
-                </blockquote>
-              </details>
-            </li>
-          ))}
+          {practice.facts.map((fact) => {
+            const page = findBookPage(fact.quote, lesson)
+            return (
+              <li key={fact.claim}>
+                <SpokenLine en={fact.claim} vi={fact.claimVi} />
+                <details className="mt-1">
+                  <summary className="text-partner min-h-8 cursor-pointer text-[0.9375rem]">
+                    {page ? citePage(page) : "Câu gốc"}
+                  </summary>
+                  <SourceQuote text={fact.quote} className="border-rule mt-1 border-l-2 pl-3" />
+                </details>
+              </li>
+            )
+          })}
         </ul>
         {practice.droppedFacts > 0 && (
           <p className="text-ink-soft mt-4 text-[0.9375rem] leading-relaxed">
@@ -280,8 +284,24 @@ function SpokenLesson({
 function StrayNumbers({ numbers }: { numbers: string[] }) {
   return (
     <p className="text-caliper mt-2 text-[0.9375rem] leading-relaxed">
-      Số {numbers.join(", ")} không có trong bài gốc. Đừng học thuộc trước khi tự kiểm tra.
+      Bài gốc không ghi {numbers.join(", ")}. Đừng học thuộc trước khi tự kiểm tra.
     </p>
+  )
+}
+
+function BookPages({ pages }: { pages: BookPage[] }) {
+  return (
+    <div className="mt-6 space-y-8">
+      <p className="text-ink-soft leading-relaxed">
+        Những đoạn bài này dùng, chép nguyên văn. Hãy xem sách khi cần cả trang.
+      </p>
+      {pages.map((page) => (
+        <section key={`${page.page} ${page.text}`}>
+          <h2 className="font-semibold">{citePage(page)}</h2>
+          <SourceQuote text={page.text} className="border-rule mt-2 border-l-2 pl-3" />
+        </section>
+      ))}
+    </div>
   )
 }
 

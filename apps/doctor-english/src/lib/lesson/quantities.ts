@@ -25,9 +25,10 @@ const UNIT_NAMES: Record<string, string[]> = {
   cm: ["cm", "centimetre", "centimetres", "centimeter", "centimeters"],
   mmhg: ["mmhg", "millimetres of mercury", "millimeters of mercury"],
   mmol: ["mmol", "millimole", "millimoles"],
-  iu: ["iu", "unit", "units", "đơn vị"],
+  atm: ["atm", "atmosphere", "atmospheres"],
+  iu: ["iu", "ui", "unit", "units", "đơn vị"],
   j: ["j", "joule", "joules"],
-  fr: ["fr", "french"],
+  fr: ["fr", "f", "french"],
   "%": ["%", "percent", "phần trăm"],
   "°": ["°c", "°", "degree", "degrees", "độ"],
 }
@@ -36,14 +37,19 @@ const UNIT_OF = new Map(
 )
 const UNIT = [...UNIT_OF.keys()].toSorted((a, b) => b.length - a.length).join("|")
 const NUMBER = String.raw`\d+(?:\.\d+)?`
-const RANGE = new RegExp(
-  String.raw`(${NUMBER})\s*(?:-|to|đến)\s*(${NUMBER})\s*(${UNIT})(?!\p{L})`,
+const PER_KILO = new RegExp(
+  String.raw`(\d[\s-]*(?:${UNIT}))\s*(?:/|per|an?|(?:for\s+)?(?:each|every)|(?:cho\s+|trên\s+)?mỗi)\s*(?:kg|kilo(?:gram)?s?)(?!\p{L})`,
   "gu",
 )
-const QUANTITY = new RegExp(String.raw`(${NUMBER})(?:[\s-]*(${UNIT})(?!\p{L}))?`, "gu")
+const RANGE = new RegExp(
+  String.raw`(${NUMBER})\s*(?:-|to|đến)\s*(${NUMBER})\s*(${UNIT})(/kg)?(?!\p{L})`,
+  "gu",
+)
+const QUANTITY = new RegExp(String.raw`(${NUMBER})(?:[\s-]*(${UNIT})(/kg)?(?!\p{L}))?`, "gu")
 
 export interface Quantity {
   value: number
+  /** "mg/kg" is a unit of its own: "5 mg" for "5 mg/kg" is a wrong dose. */
   unit: string | null
 }
 
@@ -53,10 +59,11 @@ export function extractQuantities(text: string): Quantity[] {
     // "0,03" and "0.03" are the same dose; "1,000" is a thousand.
     .replace(/(\d),(\d{3})(?!\d)/g, "$1$2")
     .replace(/(\d),(\d)/g, "$1.$2")
-    .replace(RANGE, "$1 $3 $2 $3")
-  return [...prepared.matchAll(QUANTITY)].map(([, value, unit]) => ({
+    .replace(PER_KILO, "$1/kg")
+    .replace(RANGE, "$1 $3$4 $2 $3$4")
+  return [...prepared.matchAll(QUANTITY)].map(([, value, unit, perKilo = ""]) => ({
     value: Number(value),
-    unit: unit === undefined ? null : UNIT_OF.get(unit)!,
+    unit: unit === undefined ? null : UNIT_OF.get(unit)! + perKilo,
   }))
 }
 

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { createBackup, importText } from "../backup.ts"
 import { db, getApiKey, getSettings, saveApiKey, saveSettings } from "../db.ts"
-import { DIALOGUE_LESSON, INTERLEAVED_LESSON } from "./fixtures/sample-lessons.ts"
+import { BOOK_LESSON, DIALOGUE_LESSON, INTERLEAVED_LESSON } from "./fixtures/sample-lessons.ts"
 
 beforeEach(async () => {
   await Promise.all(db.tables.map((table) => table.clear()))
@@ -130,6 +130,26 @@ it("brings back cards and talk plans, keeping the copy of a card that was review
     { ...card, id: "b" },
   ])
   expect(await db.talkPlans.count()).toBe(1)
+})
+
+it("keeps the book pages, under a version that older copies of the app refuse", async () => {
+  await importText(DIALOGUE_LESSON)
+  expect((await createBackup()).version).toBe(1)
+  const practice = { ...structuredClone(PRACTICE), lessonId: BOOK_LESSON.id }
+  const pack = {
+    format: "doctor-english",
+    version: 2,
+    lessons: [BOOK_LESSON],
+    practices: [practice, { ...practice, level: "B1" }],
+  }
+  await importText(JSON.stringify(pack))
+  expect(await db.practices.where({ lessonId: BOOK_LESSON.id }).count()).toBe(2)
+
+  const backup = await createBackup()
+  expect(backup.version).toBe(2)
+  await Promise.all(db.tables.map((table) => table.clear()))
+  await importText(JSON.stringify(backup))
+  expect(await db.lessons.get(BOOK_LESSON.id)).toEqual(BOOK_LESSON)
 })
 
 it("still takes a backup made before there were drills", async () => {

@@ -12,10 +12,12 @@ import { type Settings, settingsSchema, splitLearnerNames } from "./settings.ts"
 import { z } from "./zod.ts"
 
 const FORMAT = "doctor-english"
+/** Versions of the app that know only 1 would drop the book pages and show facts without them. */
+const VERSION_WITH_BOOK_PAGES = 2
 
 const backupSchema = z.object({
   format: z.literal(FORMAT),
-  version: z.literal(1),
+  version: z.literal([1, VERSION_WITH_BOOK_PAGES]),
   lessons: z.array(lessonSchema).default([]),
   practices: z
     .array(
@@ -91,7 +93,7 @@ const backupSchema = z.object({
 
 export interface Backup {
   format: typeof FORMAT
-  version: 1
+  version: 1 | typeof VERSION_WITH_BOOK_PAGES
   lessons: Lesson[]
   practices: Practice[]
   sessions: Omit<SessionRecord, "id">[]
@@ -107,10 +109,11 @@ export interface Backup {
  * out for their size; they can be fetched again.
  */
 export async function createBackup(): Promise<Backup> {
+  const lessons = await db.lessons.toArray()
   return {
     format: FORMAT,
-    version: 1,
-    lessons: await db.lessons.toArray(),
+    version: lessons.some((lesson) => lesson.bookPages) ? VERSION_WITH_BOOK_PAGES : 1,
+    lessons,
     practices: await db.practices.toArray(),
     sessions: (await db.sessions.toArray()).map(withoutId),
     reflexSets: await db.reflexSets.toArray(),

@@ -25,13 +25,23 @@ App không có server. API key, bài học và các cuộc nói chuyện nằm t
 
 Mỗi câu app đọc chỉ xin Gemini một lần rồi lưu trong máy, tối đa khoảng 100 MB. Khi Gemini hết lượt đọc, app dùng giọng của iPhone; nếu cũng không được thì hiện chữ.
 
+## Bài từ sách
+
+Gói bài `.json` có thể kèm đoạn sách hoặc phác đồ mà bài dựa vào (`bookPages`: tên sách, năm, trang, đoạn nguyên văn). Khi đó:
+
+- mục Ý y khoa ghi tên sách và số trang của từng ý, bấm vào để đọc câu gốc; mục Trang sách có đủ các đoạn bài dùng;
+- mọi phép kiểm tra so với đoạn sách, không so với hội thoại;
+- Hôm nay theo dõi bài khóa và bài từ sách riêng, và Bài học có bộ lọc Từ sách.
+
+Gói này mang `"version": 2`, nên bản app cũ từ chối thay vì bỏ mất nguồn. App chưa tự tạo được bài từ ảnh chụp trang sách.
+
 ## Cách app giữ chính xác y khoa
 
 - Bài gốc là nguồn duy nhất. Mỗi ý y khoa đưa vào phần đóng vai phải kèm một câu chép nguyên văn từ bài. Code kiểm tra câu đó có thật trong bài và có đủ các con số; ý nào không khớp thì bị bỏ.
-- Số có đơn vị phải khớp cả đơn vị: "20 mg" không được chấp nhận chỉ vì bài có "20 tuần".
+- Số có đơn vị phải khớp cả đơn vị: "20 mg" không được chấp nhận chỉ vì bài có "20 tuần", và "5 mg" không được chấp nhận khi bài ghi "5 mg/kg".
 - Câu hỏi phản xạ, câu gợi ý, dàn ý, thẻ ôn và câu để nói theo cũng qua phép kiểm tra số này; câu có số lạ bị bỏ.
-- Sau khi nói, app chỉ ra những số mà bạn hoặc AI đã nói nhưng bài không có.
-- Các phép kiểm tra này chỉ so với bài học. Bài sai thì app không biết, và Gemini vẫn có thể nói sai những điều không phải con số.
+- Sau khi nói, app chỉ ra những số mà bạn hoặc AI đã nói nhưng bài không ghi như vậy.
+- Các phép kiểm tra này chỉ so với bài học. Bài hoặc sách sai thì app không biết. Code cũng không phân biệt "trên 40" với "dưới 40", và Gemini vẫn có thể nói sai những điều không phải con số.
 
 ## Giới hạn
 

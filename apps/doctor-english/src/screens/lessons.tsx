@@ -1,4 +1,4 @@
-import type { LessonGroup } from "../lib/lesson/schema.ts"
+import type { Lesson, LessonGroup } from "../lib/lesson/schema.ts"
 import { IconCheck, IconFileImport } from "@tabler/icons-react"
 import { cn } from "cn"
 import { useLiveQuery } from "dexie-react-hooks"
@@ -11,12 +11,20 @@ import { ImportError, importText } from "../lib/backup.ts"
 import { db } from "../lib/db.ts"
 import { compareLessonIds, LESSON_GROUP_LABELS, LESSON_GROUPS } from "../lib/lesson/schema.ts"
 
-/** Coming back from a lesson lands on it, not at the top of a long list. */
+type Filter = LessonGroup | "book"
+
+/** Coming back from a lesson lands on it, in the same part of a long list. */
 let lastOpenedId = ""
+let lastFilter: Filter | null = null
+
+const FILTER_LABELS: Record<Filter, string> = { ...LESSON_GROUP_LABELS, book: "Từ sách" }
+
+const matches = (lesson: Lesson, filter: Filter) =>
+  filter === "book" ? lesson.bookPages !== undefined : lesson.group === filter
 
 export function LessonsScreen() {
   const { open } = useApp()
-  const [group, setGroup] = useState<LessonGroup | null>(null)
+  const [chosenFilter, setChosenFilter] = useState(lastFilter)
   const [isImporting, setIsImporting] = useState(false)
   const data = useLiveQuery(async () => {
     const lessons = (await db.lessons.toArray()).toSorted((a, b) => compareLessonIds(a.id, b.id))
@@ -30,10 +38,11 @@ export function LessonsScreen() {
     if (isLoaded) document.getElementById(lastOpenedId)?.scrollIntoView({ block: "center" })
   }, [isLoaded])
   if (!data) return null
-  const groups = LESSON_GROUPS.filter((name) =>
-    data.lessons.some((lesson) => lesson.group === name),
+  const filters = (["book", ...LESSON_GROUPS] as const).filter((name) =>
+    data.lessons.some((lesson) => matches(lesson, name)),
   )
-  const lessons = data.lessons.filter((lesson) => group === null || lesson.group === group)
+  const filter = filters.find((name) => name === chosenFilter) ?? null
+  const lessons = data.lessons.filter((lesson) => filter === null || matches(lesson, filter))
 
   return (
     <Page title="Bài học">
@@ -52,22 +61,25 @@ export function LessonsScreen() {
           Nhập bài
         </Button>
 
-        {groups.length > 1 && (
+        {filters.length > 1 && (
           <div className="-mx-5 mt-5 flex gap-2 overflow-x-auto px-5 pb-1">
-            {[null, ...groups].map((name) => (
+            {[null, ...filters].map((name) => (
               <button
                 key={name ?? "all"}
                 type="button"
-                aria-pressed={group === name}
+                aria-pressed={filter === name}
                 className={cn(
                   "min-h-10 shrink-0 rounded-full border px-4 text-[0.9375rem]",
-                  group === name
+                  filter === name
                     ? "border-ink text-ink font-semibold"
                     : "border-rule text-ink-soft",
                 )}
-                onClick={() => setGroup(name)}
+                onClick={() => {
+                  lastFilter = name
+                  setChosenFilter(name)
+                }}
               >
-                {name ? LESSON_GROUP_LABELS[name] : "Tất cả"}
+                {name ? FILTER_LABELS[name] : "Tất cả"}
               </button>
             ))}
           </div>
@@ -84,9 +96,11 @@ export function LessonsScreen() {
                   open({ name: "lesson", lessonId: lesson.id })
                 }}
               >
-                <span className="text-ink-soft w-14 shrink-0 pt-0.5 text-[0.9375rem] tabular-nums">
-                  {formatLessonId(lesson.id)}
-                </span>
+                {!lesson.bookPages && (
+                  <span className="text-ink-soft w-14 shrink-0 pt-0.5 text-[0.9375rem] tabular-nums">
+                    {formatLessonId(lesson.id)}
+                  </span>
+                )}
                 <span className="min-w-0 flex-1">
                   <span lang="en" className="font-spoken block text-lg leading-snug">
                     {lesson.title}
