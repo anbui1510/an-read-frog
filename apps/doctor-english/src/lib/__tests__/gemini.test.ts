@@ -4,7 +4,7 @@ import type { Lesson } from "../lesson/schema.ts"
 import { describe, expect, it } from "vitest"
 import { describeGeminiError } from "../gemini/client.ts"
 import { checkFeedback, findStrayNumbers } from "../gemini/feedback.ts"
-import { rankModels } from "../gemini/models.ts"
+import { listSpeechModels, rankModels } from "../gemini/models.ts"
 import { finishPractice } from "../gemini/practice.ts"
 import { parseLesson } from "../lesson/parse-lesson.ts"
 import { rolePlayFromPractice } from "../lesson/practice.ts"
@@ -157,6 +157,15 @@ it("ranks the models a key can use", () => {
     text: ["gemini-3.8-flash", "gemini-3.8-flash-lite", "gemini-3.8-pro"],
     speech: ["gemini-3.8-flash-tts"],
   })
+})
+
+it("keeps other speech models in reserve, but none that costs more", () => {
+  const available = ["gemini-3.8-flash-tts", "gemini-3.8-pro-tts", "gemini-3.1-flash-tts"]
+  expect(listSpeechModels("gemini-3.1-flash-tts", available)).toEqual([
+    "gemini-3.1-flash-tts",
+    "gemini-3.8-flash-tts",
+  ])
+  expect(listSpeechModels(null, [])).toEqual([])
 })
 
 it("says what to do about an error", () => {

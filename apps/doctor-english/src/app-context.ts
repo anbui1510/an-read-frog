@@ -23,7 +23,7 @@ export interface AppContextValue {
   apiKey: string
   models: GeminiModels | null
   /** The models to use, or null until a key has been checked. */
-  chosenModels: { live: string; text: string; speech: string | null } | null
+  chosenModels: { live: string; text: string; speech: string[] } | null
   getClient: () => Promise<GoogleGenAI>
   open: (route: Route) => void
   /** Swaps the current screen, so going back skips it. */

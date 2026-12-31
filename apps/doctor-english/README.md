@@ -23,7 +23,7 @@ App không có server. API key, bài học và các cuộc nói chuyện nằm t
 - **Ôn tập:** câu nên thuộc của bài đã luyện và câu bạn từng nói sai tự thành thẻ. Bạn nói to câu tiếng Anh rồi tự chấm; thư viện [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) tính ngày ôn lại. Mỗi ngày tối đa 20 thẻ, trong đó 8 thẻ mới.
 - **Tiến bộ:** biểu đồ thời gian chờ trước khi trả lời, tốc độ nói và số phút nói mỗi tuần, hiện ra từ lượt luyện thứ ba.
 
-Mỗi câu app đọc chỉ xin Gemini một lần rồi lưu trong máy, tối đa khoảng 100 MB. Khi Gemini hết lượt đọc, app dùng giọng của iPhone; nếu cũng không được thì hiện chữ.
+Mỗi câu app đọc chỉ xin Gemini một lần rồi lưu trong máy, tối đa khoảng 100 MB. Khi một mô hình đọc hết lượt, app thử các mô hình đọc khác của key (trừ bản Pro, vì đắt hơn). Khi tất cả đều hết, app dùng giọng của iPhone; nếu cũng không được thì hiện chữ.
 
 ## Bài từ sách
 

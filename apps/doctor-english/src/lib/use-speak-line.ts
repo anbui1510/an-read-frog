@@ -2,7 +2,7 @@ import type { DrillTools } from "./use-drill.ts"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useApp } from "../app-context.ts"
 import { audioSession } from "./audio/audio-session.ts"
-import { hasDeviceVoice } from "./audio/device-voice.ts"
+import { hasDeviceVoice, unlockDeviceVoice } from "./audio/device-voice.ts"
 import { describeError } from "./describe-error.ts"
 import { readAloud, type ReadAloudResult } from "./read-aloud.ts"
 import { loadSpokenLine } from "./spoken-line.ts"
@@ -10,13 +10,13 @@ import { loadSpokenLine } from "./spoken-line.ts"
 /** Gets the sound of a line in the chosen voice. Null when the key has no speech model. */
 function useLoadLine() {
   const { settings, chosenModels, getClient } = useApp()
-  const model = chosenModels?.speech ?? null
+  const models = chosenModels?.speech
   const { voice } = settings
   const load = useCallback(
-    (text: string) => loadSpokenLine({ getClient, model: model!, voice, text }),
-    [getClient, model, voice],
+    (text: string) => loadSpokenLine({ getClient, models: models!, voice, text }),
+    [getClient, models, voice],
   )
-  return model ? load : null
+  return models?.length ? load : null
 }
 
 /** Reads lines aloud, one at a time. `speak` is null when nothing here can. */
@@ -35,6 +35,7 @@ export function useSpeakLine() {
       request.current = controller
       setError(null)
       setActiveLine(text)
+      unlockDeviceVoice()
       try {
         // Before anything else is awaited: Safari starts audio only straight from the tap.
         const player = await audioSession.getPlayer()

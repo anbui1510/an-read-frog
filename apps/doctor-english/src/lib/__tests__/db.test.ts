@@ -59,8 +59,8 @@ describe("lines read aloud", () => {
     await db.clips.clear()
     vi.mocked(speakLine).mockReset().mockResolvedValue(LINE)
   })
-  const load = (text: string, voice = "Kore") =>
-    loadSpokenLine({ getClient: () => Promise.resolve({} as never), model: "tts", voice, text })
+  const load = (text: string, voice = "Kore", models = ["tts"]) =>
+    loadSpokenLine({ getClient: () => Promise.resolve({} as never), models, voice, text })
 
   it("asks Gemini once for each line and voice", async () => {
     await Promise.all([load("Hello."), load("Hello.")])
@@ -74,6 +74,24 @@ describe("lines read aloud", () => {
     vi.mocked(speakLine).mockRejectedValueOnce(new Error("429"))
     await expect(load("Hello.")).rejects.toThrow("429")
     expect((await load("Hello.")).sampleRate).toBe(24_000)
+  })
+
+  it("turns to the next model when one has no quota left, and lets that one rest", async () => {
+    const quota = Object.assign(new Error("RESOURCE_EXHAUSTED"), { status: 429 })
+    vi.mocked(speakLine).mockImplementation(({ model }) =>
+      model === "spare" ? Promise.resolve(LINE) : Promise.reject(quota),
+    )
+    const models = ["spent", "spare"]
+    await load("One.", "Kore", models)
+    await load("Two.", "Kore", models)
+    await load("One.", "Kore", models)
+    expect(vi.mocked(speakLine).mock.calls.map(([{ model }]) => model)).toEqual([
+      "spent",
+      "spare",
+      "spare",
+    ])
+    await expect(load("Three.", "Kore", ["spent"])).rejects.toBe(quota)
+    expect(speakLine).toHaveBeenCalledTimes(3)
   })
 
   it("drops the lines unused for longest when there is too much", async () => {

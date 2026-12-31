@@ -220,7 +220,7 @@ function ModelChoices({ models, settings }: { models: GeminiModels; settings: Se
       label: "Đọc câu mẫu",
       key: "speechModel",
       names: models.speech,
-      chosen: chosenModels?.speech,
+      chosen: chosenModels?.speech[0],
     },
   ] as const
   return (

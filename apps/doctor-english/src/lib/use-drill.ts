@@ -1,6 +1,7 @@
 import type { SpeechPlayer } from "./audio/player.ts"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { AudioError, audioSession } from "./audio/audio-session.ts"
+import { unlockDeviceVoice } from "./audio/device-voice.ts"
 import { describeError } from "./describe-error.ts"
 import { useWakeLock } from "./use-wake-lock.ts"
 
@@ -39,6 +40,7 @@ export function useDrill() {
     const { signal } = controller
     setError(null)
     setIsRunning(true)
+    unlockDeviceVoice()
     try {
       await audioSession.openMic()
       const player = await audioSession.getPlayer()

@@ -48,6 +48,15 @@ export function rankModels(models: ListedModel[]): GeminiModels {
   }
 }
 
+/**
+ * The speech models to try, in order. Each has a daily quota of its own, as low as ten lines on
+ * the free tier. Pro costs more, so it is used only when the learner chose it.
+ */
+export function listSpeechModels(chosen: string | null, available: string[]): string[] {
+  if (!chosen) return []
+  return [chosen, ...available.filter((name) => name !== chosen && !name.includes("pro"))]
+}
+
 /** Newest version first, then Flash: Pro answers too slowly for a hint in mid-conversation. */
 function score(name: string): number {
   const version = Number(/(\d+(?:\.\d+)?)/.exec(name)?.[1] ?? 0)

@@ -46,6 +46,12 @@ export class GeminiFormatError extends Error {
   }
 }
 
+export function isQuotaError(error: unknown): boolean {
+  const status = (error as { status?: number } | null)?.status
+  const text = error instanceof Error ? error.message : String(error)
+  return status === 429 || /RESOURCE_EXHAUSTED|quota/i.test(text)
+}
+
 /** Says what went wrong and what to do next, from an SDK error or a closed connection. */
 export function describeGeminiError(error: unknown): string {
   if (error instanceof GeminiFormatError) {
@@ -59,7 +65,7 @@ export function describeGeminiError(error: unknown): string {
   if (/API[_ ]key[_ ](?:not valid|invalid|expired)|API_KEY_INVALID|API key expired/i.test(text)) {
     return "API key không đúng hoặc đã hết hạn. Kiểm tra lại key trong Cài đặt."
   }
-  if (status === 429 || /RESOURCE_EXHAUSTED|quota/i.test(text)) {
+  if (isQuotaError(error)) {
     return "Tài khoản Gemini đã hết lượt dùng hoặc chạm giới hạn chi tiêu. Đợi một lúc, hoặc kiểm tra hạn mức trong Google AI Studio."
   }
   if (status === 403 || /PERMISSION_DENIED|unregistered callers/i.test(text)) {
