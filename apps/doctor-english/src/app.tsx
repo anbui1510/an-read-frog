@@ -8,6 +8,7 @@ import { UpdatePrompt } from "./components/update-prompt.tsx"
 import { audioSession } from "./lib/audio/audio-session.ts"
 import { getApiKey, getModels, getSettings } from "./lib/db.ts"
 import { createGeminiClient } from "./lib/gemini/client.ts"
+import { listSpeechModels } from "./lib/gemini/models.ts"
 import { FeedbackScreen } from "./screens/feedback.tsx"
 import { InstallGuide, shouldShowInstallGuide } from "./screens/install-guide.tsx"
 import { LessonScreen } from "./screens/lesson.tsx"
@@ -71,7 +72,10 @@ export function App() {
       available?.includes(chosen) ? chosen : available?.[0]
     const live = pick(settings.liveModel, models?.live)
     const text = pick(settings.textModel, models?.text)
-    const speech = pick(settings.speechModel, models?.speech) ?? null
+    const speech = listSpeechModels(
+      pick(settings.speechModel, models?.speech) ?? null,
+      models?.speech ?? [],
+    )
     return {
       settings,
       apiKey: stored.apiKey,

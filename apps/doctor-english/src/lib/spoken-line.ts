@@ -1,10 +1,15 @@
 import type { GoogleGenAI } from "@google/genai"
 import { db } from "./db.ts"
+import { isQuotaError } from "./gemini/client.ts"
 import { speakLine, type SpokenLine } from "./gemini/speech.ts"
 
 const MAX_CLIP_BYTES = 100 * 1024 * 1024
 const DAY_MS = 86_400_000
 
+/** Long enough for a per-minute limit to pass. */
+const QUOTA_PAUSE_MS = 60_000
+
+const quotaErrors = new Map<string, { error: unknown; at: number }>()
 const loading = new Map<string, Promise<SpokenLine>>()
 
 /**
@@ -13,20 +18,41 @@ const loading = new Map<string, Promise<SpokenLine>>()
  */
 export function loadSpokenLine(options: {
   getClient: () => Promise<GoogleGenAI>
-  model: string
+  /** Best first. The next one is asked when a model's quota is used up. */
+  models: string[]
   voice: string
   text: string
 }): Promise<SpokenLine> {
-  const { getClient, model, voice, text } = options
-  const key = `${model}|${voice}|${text}`
+  const { getClient, models, voice, text } = options
+  const clipKey = (model: string) => `${model}|${voice}|${text}`
+  const key = clipKey(models.join())
   const running = loading.get(key)
   if (running) return running
   const load = async (): Promise<SpokenLine> => {
-    const stored = await readClip(key)
-    if (stored) return stored
-    const line = await speakLine({ client: await getClient(), model, voice, text })
-    await storeClip(key, line)
-    return line
+    for (const model of models) {
+      const stored = await readClip(clipKey(model))
+      if (stored) return stored
+    }
+    const client = await getClient()
+    let quotaError: unknown
+    for (const model of models) {
+      const known = quotaErrors.get(model)
+      if (known && Date.now() - known.at < QUOTA_PAUSE_MS) {
+        quotaError ??= known.error
+        continue
+      }
+      try {
+        const line = await speakLine({ client, model, voice, text })
+        await storeClip(clipKey(model), line)
+        return line
+      } catch (error) {
+        if (isQuotaError(error)) quotaErrors.set(model, { error, at: Date.now() })
+        // An older model may fail in its own way. What the learner can act on is the quota.
+        else if (quotaError === undefined) throw error
+        quotaError ??= error
+      }
+    }
+    throw quotaError
   }
   const request = load().finally(() => loading.delete(key))
   loading.set(key, request)
